@@ -1,11 +1,3 @@
----
-title: "Analyse eines Zwei-Reaktor-Systems"
-output:
-  md_document:
-    variant: gfm
-    preserve_yaml: false
----
-
 # Analyse eines Zwei-Reaktor-Systems
 
 Ich werte die
