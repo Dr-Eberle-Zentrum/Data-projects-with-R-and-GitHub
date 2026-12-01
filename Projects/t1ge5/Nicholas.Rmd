@@ -1,5 +1,481 @@
 ---
-title: "Nicholas"
-output: html_document
+title: "Analyse eines Zwei-Reaktor-Systems"
+output:
+  md_document:
+    variant: gfm
+    preserve_yaml: true
 ---
 
+```{r setup, include=FALSE}
+library(tidyverse)
+library(readxl)
+library(knitr)
+
+opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+               fig.width = 10, fig.height = 6, dpi = 150,
+               fig.path = "loesung_files/figure-gfm/")
+opts_knit$set(root.dir = this.path::this.dir())
+options(knitr.kable.NA = "—")
+
+# Windows blockiert bei mir die bit.dll, mit dem alten readr-Parser geht es
+options(readr.edition = 1)
+
+datenordner <- "daten"
+dir.create("cache", showWarnings = FALSE)
+dir.create("ergebnisse", showWarnings = FALSE)
+
+V_mL <- 1500
+V_L <- 1.5
+zeitzone <- "Europe/Berlin"
+dichte <- 1               # 1 g = 1 mL
+gas_molvolumen <- 22.414  # L/mol bei 0 °C und 1013 mbar, noch mit Tim klären
+
+# Zahlen für die Tabellen: 3 signifikante Stellen, deutsches Format
+format_de <- function(x) {
+  if_else(is.na(x), NA_character_,
+          map_chr(signif(x, 3), ~ format(.x, big.mark = ".", decimal.mark = ",", scientific = FALSE)))
+}
+
+tab <- function(daten) {
+  daten |>
+    mutate(across(where(is.double), format_de)) |>
+    kable()
+}
+```
+
+# Analyse eines Zwei-Reaktor-Systems
+
+Ich werte die [Reaktordaten](https://uni-bonn.sciebo.de/s/AycWdxgCYws5mZY) nach der [Aufgabenstellung](https://github.com/Dr-Eberle-Zentrum/Data-projects-with-R-and-GitHub/blob/main/Projects/t1ge5/project_description.Rmd) aus. Die entpackten Rohdaten müssen im Ordner `daten` neben dieser Datei liegen.
+
+## 1. Datenimport
+
+### 1.1 Abgasdaten
+
+Das GC-Gerät speichert jeden Export als `MMTThhmm.csv` (Monat, Tag und Uhrzeit der ersten Messung, ohne Jahr). Nach dem Einlesen wird jede neue Datei in `JJJJ-MM-TT_hh-mm.csv` umbenannt. Eine umbenannte Datei gilt damit als eingelesen. Somit wird beim nächsten Knit nur neue Exporte gelesen und an den Master `cache/gc_master.csv` angehängt. Weil der neue Name das Jahr enthält, stimmt die Reihenfolge auch über einen Jahreswechsel. Kommt eine ältere Datei nach, wird der Master neu sortiert. `combined_data3.csv` lasse ich weg, da sonst die Messungen doppelt drin wären.
+
+```{r gc-import}
+gc_ordner <- file.path(datenordner, "15 Sartorius 3", "analysis")
+masterpfad <- "cache/gc_master.csv"
+
+alle_dateien <- list.files(gc_ordner, pattern = "\\.csv$", full.names = TRUE) |>
+  str_subset("combined", negate = TRUE)
+
+# neu sind nur Dateien, die noch den Gerätenamen haben (8 Ziffern)
+if (file.exists(masterpfad)) {
+  gc_master <- read_csv(masterpfad, col_types = "cdddc")
+  neue_dateien <- str_subset(alle_dateien, "/[0-9]{8}\\.csv$")
+} else {
+  gc_master <- tibble(Zeitpunkt = character(), H2 = double(), CO2 = double(),
+                      N2 = double(), Quelle = character())
+  neue_dateien <- alle_dateien
+}
+
+gc_lesen <- function(datei) {
+  read_csv(datei, col_types = cols_only(`Time&Date` = "c", H2 = "d", CO2 = "d", N2 = "d")) |>
+    select(Zeitpunkt = `Time&Date`, H2, CO2, N2) |>
+    mutate(Quelle = basename(datei))
+}
+
+if (length(neue_dateien) > 0) {
+  neu <- neue_dateien |>
+    map(gc_lesen) |>
+    list_rbind()
+
+  # neuer Name aus der ersten Messung: "2025/10/02 16:43:12" -> "2025-10-02_16-43.csv"
+  namen <- neu |>
+    group_by(Quelle) |>
+    summarise(Neu = min(Zeitpunkt) |>
+                str_sub(1, 16) |>
+                str_replace_all(c("/" = "-", " " = "_", ":" = "-")) |>
+                str_c(".csv"))
+
+  neu <- neu |>
+    left_join(namen, by = "Quelle") |>
+    mutate(Quelle = Neu) |>
+    select(-Neu) |>
+    anti_join(gc_master, by = c("Zeitpunkt", "Quelle"))
+
+  # Zeitpunkte im Format JJJJ/MM/TT sortieren auch als Text richtig
+  if (nrow(gc_master) == 0 || min(neu$Zeitpunkt) >= max(gc_master$Zeitpunkt)) {
+    neu |> arrange(Zeitpunkt) |> write_csv(masterpfad, append = nrow(gc_master) > 0)
+  } else {
+    bind_rows(gc_master, neu) |> arrange(Zeitpunkt) |> write_csv(masterpfad)
+  }
+
+  # erst umbenennen, wenn der Master gespeichert ist
+  umbenennen <- namen |>
+    filter(Quelle != Neu, !file.exists(file.path(gc_ordner, Neu)))
+  umbenannt <- file.rename(file.path(gc_ordner, umbenennen$Quelle),
+                           file.path(gc_ordner, umbenennen$Neu))
+}
+
+gc_roh <- read_csv(masterpfad, col_types = "cdddc")
+```
+
+### 1.2 HPLC-Acetatdaten
+
+Einträge mit `-----` zählen vorerst als fehlende Werte.
+
+```{r hplc-import}
+hplc <- tibble(zeile = read_lines(file.path(datenordner, "Run3_t0-t19.txt"))) |>
+  mutate(block = cumsum(str_detect(zeile, "^ID#"))) |>
+  group_by(block) |>
+  filter(any(str_detect(zeile, "^Name\tAcetate"))) |>
+  ungroup() |>
+  filter(str_detect(zeile, "^[0-9]+\t")) |>
+  separate_wider_delim(zeile, delim = "\t", too_many = "drop", too_few = "align_start",
+                       names = c(NA, "Dateiname", NA, NA, NA, NA, NA, "Konz")) |>
+  filter(str_detect(Dateiname, "^(Tk|Y)_t")) |>
+  mutate(Reaktor = str_extract(Dateiname, "^(Tk|Y)"),
+         SampleID = str_extract(Dateiname, "t[0-9]+([.,][0-9]+)?") |> str_replace(",", "."),
+         Acetat = parse_double(Konz, na = c("", "-----")))
+
+# gleiche Probe mit zwei verschiedenen Werten
+hplc_konflikte <- hplc |>
+  group_by(Reaktor, SampleID) |>
+  filter(n_distinct(Acetat, na.rm = TRUE) > 1) |>
+  ungroup() |>
+  select(Dateiname, Acetat)
+
+hplc_breit <- hplc |>
+  group_by(Reaktor, SampleID) |>
+  summarise(Acetat = if_else(n_distinct(Acetat, na.rm = TRUE) == 1,
+                             mean(Acetat, na.rm = TRUE), NA_real_),
+            .groups = "drop") |>
+  pivot_wider(names_from = Reaktor, values_from = Acetat, names_glue = "{Reaktor}_AcO")
+
+tab(hplc_konflikte)
+```
+
+Für `Y_t11` gibt es zwei sehr unterschiedliche Werte, weshalb ich keinen davon nehme.
+
+### 1.3 Probenahmeprotokoll
+
+Das Blatt heißt `ODtime_run3` (nicht `Run3_timeOD` wie in der Aufgabe).
+
+```{r excel-import}
+protokoll <- read_excel(file.path(datenordner, "reactor_data2.xlsx"), sheet = "ODtime_run3") |>
+  select(time_reactor, SampleID, OD_R1Y, OD_R3B, H2CO2_inflow, B1_set, B1_flow) |>
+  mutate(SampleID = SampleID |> str_trim() |> str_replace(",", ".") |> str_to_lower())
+
+proben_alle <- protokoll |>
+  left_join(hplc_breit, by = "SampleID")
+
+ausgeschlossen <- proben_alle |>
+  filter(if_any(everything(), is.na))
+
+proben <- proben_alle |>
+  drop_na() |>
+  arrange(time_reactor) |>
+  mutate(OD_R1Y_log10 = log10(OD_R1Y),
+         OD_R3B_log10 = log10(OD_R3B))
+```
+
+In der Tabelle unten stehen die `r nrow(ausgeschlossen)` von `r nrow(proben_alle)` Proben, bei denen mindestens ein Wert fehlt, meistens das Acetat in R1 (`Y_AcO`). Ohne diesen Wert kann ich keine Raten berechnen, deshalb lasse ich diese Proben ab Abschnitt 2 weg. Im Diagramm in 1.5 sind sie trotzdem enthalten. Ein Strich heißt: Wert fehlt.
+
+```{r ausgeschlossen}
+ausgeschlossen |>
+  select(SampleID, time_reactor, OD_R1Y, OD_R3B, Tk_AcO, Y_AcO) |>
+  tab()
+```
+
+### 1.4 Reaktor-Prozessdaten
+
+```{r reaktor-import}
+reaktor_lesen <- function(datei, kanaele) {
+  kopf <- read_lines(datei, n_max = 2, locale = locale(encoding = "Windows-1252")) |>
+    str_split(";")
+  name <- kopf[[1]]
+  art <- kopf[[2]]
+
+  # nur die gesuchten Kanäle mit "Value" einlesen, alle anderen überspringen ("_")
+  typen <- case_when(!(name %in% kanaele) ~ "_",
+                     name == "PDatTime" ~ "c",
+                     art == "Value" ~ "d",
+                     .default = "_")
+
+  read_delim(datei, delim = ";", skip = 3, col_names = FALSE,
+             col_types = str_c(typen, collapse = ""),
+             na = c("", "BAD", "UNCERTAIN"),
+             locale = locale(encoding = "Windows-1252")) |>
+    set_names(name[typen != "_"])
+}
+
+r3_roh <- reaktor_lesen(file.path(datenordner, "Reactor_data_export", "TK_recirculation_6Aug25_final.csv"),
+                        c("PDatTime", "ProcessTime", "BASET", "FLOW_A", "SUBST_D", "AFOAMT", "GASFLSP"))
+r1_roh <- reaktor_lesen(file.path(datenordner, "Reactor_data_export", "Y_recirculation_6Aug25_final.csv"),
+                        c("PDatTime", "ProcessTime", "FWEIGHT_B"))
+```
+
+### 1.5 Erster Überblick: Acetat und Wachstum
+
+Das Diagramm aus Aufgabe 4.1 braucht nur HPLC und Protokoll, deshalb steht es schon hier. Die OD ist logarithmiert und mit max(Acetat) / max(log10-OD) skaliert, oben steht die Zeit in Tagen.
+
+```{r kombinationsdiagramm}
+plotproben <- proben_alle |>
+  mutate(OD_R1Y_log10 = log10(na_if(OD_R1Y, 0)),   # log10(0) geht nicht
+         OD_R3B_log10 = log10(na_if(OD_R3B, 0)))
+
+acetat_max <- max(c(plotproben$Tk_AcO, plotproben$Y_AcO), na.rm = TRUE)
+log_min <- min(c(plotproben$OD_R1Y_log10, plotproben$OD_R3B_log10), na.rm = TRUE)
+faktor <- acetat_max / max(c(plotproben$OD_R1Y_log10, plotproben$OD_R3B_log10), na.rm = TRUE)
+od_marken <- c(0.01, 0.1, 1, 2, 3, 4, 5, 10, 40)
+
+plotdaten <- plotproben |>
+  select(time_reactor, Tk_AcO, Y_AcO, OD_R3B_log10, OD_R1Y_log10) |>
+  pivot_longer(-time_reactor, names_to = "Kurve", values_to = "Wert") |>
+  mutate(Wert = if_else(str_detect(Kurve, "OD"), faktor * (Wert - log_min), Wert),
+         Kurve = recode(Kurve, Tk_AcO = "Acetat R3", Y_AcO = "Acetat R1",
+                        OD_R3B_log10 = "OD R3", OD_R1Y_log10 = "OD R1"))
+
+ggplot(plotdaten, aes(time_reactor, Wert, colour = Kurve, linetype = Kurve)) +
+  geom_line(linewidth = 0.8, na.rm = TRUE) +
+  geom_point(size = 1.8, na.rm = TRUE) +
+  scale_colour_manual(values = c("Acetat R3" = "#0072B2", "Acetat R1" = "#009E73",
+                                 "OD R3" = "#D55E00", "OD R1" = "#CC79A7")) +
+  scale_linetype_manual(values = c("Acetat R3" = "solid", "Acetat R1" = "solid",
+                                   "OD R3" = "dashed", "OD R1" = "dashed")) +
+  scale_y_continuous(name = "Acetatkonzentration [mM]",
+                     labels = scales::label_number(big.mark = ".", decimal.mark = ","),
+                     sec.axis = sec_axis(~ . / faktor + log_min, name = "OD600 (logarithmisch)",
+                                         breaks = log10(od_marken),
+                                         labels = str_replace(as.character(od_marken), "\\.", ","))) +
+  scale_x_continuous(sec.axis = sec_axis(~ . / 24, name = "Prozesszeit R3 [Tage]",
+                                         breaks = seq(0, 30, by = 2))) +
+  expand_limits(y = c(0, faktor * (log10(40) - log_min))) +
+  labs(x = "Prozesszeit R3 [h]", colour = NULL, linetype = NULL,
+       title = "Acetat und Wachstum in R1 und R3") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank())
+
+ggsave("ergebnisse/acetat_und_wachstum.png", width = 10, height = 6, dpi = 180)
+```
+
+## 2. Datenaufbereitung
+
+### 2.1 Daten zusammenführen
+
+Die automatischen Messungen passen zeitlich nicht genau zu den Proben. Deshalb fasse ich alle Messungen zwischen zwei vollständigen Proben zu einem Intervall zusammen und gewichte jeden Wert mit der Zeit, bis der nächste kommt. GC-Zeilen mit N₂ = 0 (z. B. am 20.08. nach einer Lücke im GC) lasse ich weg.
+
+```{r intervalle}
+# Startzeit = Datum der ersten Zeile minus Prozesszeit
+start_r3 <- mdy_hms(first(r3_roh$PDatTime), tz = zeitzone) - dhours(first(r3_roh$ProcessTime))
+start_r1 <- mdy_hms(first(r1_roh$PDatTime), tz = zeitzone) - dhours(first(r1_roh$ProcessTime))
+versatz_h <- time_length(start_r1 - start_r3, unit = "hour")
+
+# Intervall von der vorherigen Probe bis zu dieser Probe
+intervall <- function(zeit) {
+  cut(zeit, breaks = proben$time_reactor, labels = proben$SampleID[-1], right = FALSE) |>
+    as.character()
+}
+
+r3_intervalle <- r3_roh |>
+  filter(if_any(c(BASET, FLOW_A, SUBST_D, AFOAMT, GASFLSP), ~ !is.na(.x))) |>
+  select(Zeit = ProcessTime, BASET, FLOW_A, SUBST_D, AFOAMT, GASFLSP) |>
+  bind_rows(protokoll |> select(Zeit = time_reactor, B1_flow, H2CO2_inflow)) |>
+  arrange(Zeit) |>
+  fill(everything()) |>
+  mutate(dauer = lead(Zeit) - Zeit,
+         BASET_plus = lead(BASET) - BASET,
+         SUBST_D_plus = lead(SUBST_D) - SUBST_D,
+         AFOAMT_plus = lead(AFOAMT) - AFOAMT,
+         SampleID = intervall(Zeit)) |>
+  filter(!is.na(SampleID)) |>
+  group_by(SampleID) |>
+  summarise(D_OH = sum(BASET_plus) / sum(dauer) / V_mL,
+            D_Na2S = sum(SUBST_D_plus) / sum(dauer) / V_mL,
+            D_AF = sum(AFOAMT_plus) / sum(dauer) / V_mL,
+            D_Medium = weighted.mean(FLOW_A, dauer) / dichte / V_mL,   # FLOW_A in g/h
+            B1_flow_intervall = weighted.mean(B1_flow, dauer),
+            H2CO2_inflow_intervall = weighted.mean(H2CO2_inflow, dauer),
+            N2_zustrom = weighted.mean(GASFLSP, dauer) * 1000)          # L/min -> mL/min
+
+r1_intervalle <- r1_roh |>
+  filter(!is.na(FWEIGHT_B)) |>
+  transmute(Zeit = ProcessTime + versatz_h,
+            Gewicht = FWEIGHT_B * 1000) |>                # kg -> g
+  bind_rows(tibble(Zeit = proben$time_reactor)) |>
+  arrange(Zeit) |>
+  fill(Gewicht) |>
+  mutate(dauer = lead(Zeit) - Zeit,
+         plus = lead(Gewicht) - Gewicht,
+         SampleID = intervall(Zeit)) |>
+  filter(!is.na(SampleID)) |>
+  group_by(SampleID) |>
+  summarise(D_Y = if_else(any(plus < -1000), NA_real_,     # Waage geleert
+                          sum(plus) / sum(dauer) / dichte / V_mL))
+
+gc_intervalle <- gc_roh |>
+  filter(N2 > 0, !is.na(H2), !is.na(CO2)) |>
+  distinct(Zeitpunkt, .keep_all = TRUE) |>
+  mutate(Zeit = time_length(ymd_hms(Zeitpunkt, tz = zeitzone) - start_r3, unit = "hour")) |>
+  arrange(Zeit) |>
+  mutate(dauer = lead(Zeit) - Zeit,
+         SampleID = intervall(Zeit)) |>
+  filter(!is.na(SampleID)) |>
+  group_by(SampleID) |>
+  summarise(n_GC = n(),
+            H2_Prozent = weighted.mean(H2, dauer),
+            CO2_Prozent = weighted.mean(CO2, dauer),
+            N2_Prozent = weighted.mean(N2, dauer),
+            H2_N2 = weighted.mean(H2 / N2, dauer),
+            CO2_N2 = weighted.mean(CO2 / N2, dauer))
+```
+
+### 2.2 Verdünnungsraten berechnen
+
+Wenn die Waage in einem Intervall geleert wurde (> 1kg weniger), fehlt dort `D_Y`.
+
+```{r verduennungsraten}
+intervalle <- proben |>
+  mutate(von_h = lag(time_reactor),
+         dt_h = time_reactor - von_h) |>
+  left_join(r1_intervalle, by = "SampleID") |>
+  left_join(r3_intervalle, by = "SampleID") |>
+  left_join(gc_intervalle, by = "SampleID") |>
+  mutate(D_B1 = B1_flow_intervall / V_mL,
+         D_Tk = D_B1 + D_OH + D_Medium + D_Na2S + D_AF)
+```
+
+## 3. Datenanalyse
+
+```{r analyse}
+ergebnis <- intervalle |>
+  # 3.1 Gasflüsse in mL/min
+  mutate(H2_flow_in = 0.8 * H2CO2_inflow_intervall,
+         CO2_flow_in = 0.2 * H2CO2_inflow_intervall,
+         H2_flow_out = H2_N2 * N2_zustrom,
+         CO2_flow_out = CO2_N2 * N2_zustrom,
+         H2_uptake = H2_flow_in - H2_flow_out,
+         CO2_uptake = CO2_flow_in - CO2_flow_out) |>
+  # mL/min -> L/h -> mol/h
+  mutate(across(H2_flow_in:CO2_uptake, ~ .x * 60 / 1000 / gas_molvolumen,
+                .names = "{.col}_mol_h")) |>
+  mutate(Acetat_max_Zufuhr_mmol_h = 1000 * pmin(H2_flow_in_mol_h / 4, CO2_flow_in_mol_h / 2),
+         Acetat_max_Aufnahme_mmol_h = 1000 * pmin(H2_uptake_mol_h / 4, CO2_uptake_mol_h / 2),
+         H2_aufgenommen_mol = H2_uptake_mol_h * dt_h,
+         CO2_aufgenommen_mol = CO2_uptake_mol_h * dt_h) |>
+  # 3.2 Acetatproduktion in R3
+  mutate(c = Tk_AcO - Y_AcO,
+         prod_rate_tk_mmol = (c - lag(c)) / dt_h + (c + lag(c)) / 2 * D_Tk,
+         prod_rate_tk_g = prod_rate_tk_mmol * 0.06,
+         prod_rate_tk_mol = prod_rate_tk_mmol * V_L * 2) |>
+  # 3.3 Carbon-Recovery, alles in mol C/h
+  mutate(CR = (prod_rate_tk_mol / 1000 + CO2_flow_out_mol_h) / CO2_flow_in_mol_h) |>
+  # 3.4 Biomasse und Acetat in R1
+  mutate(p_rate_y_OD = (OD_R1Y - lag(OD_R1Y)) / dt_h + (OD_R1Y + lag(OD_R1Y)) / 2 * D_Y,
+         p_rate_y_gDW = p_rate_y_OD * 0.515,
+         conrate_y = (Tk_AcO - Y_AcO) * D_Tk,
+         feedrate_y = Tk_AcO * D_Tk,
+         specific_prod = if_else(p_rate_y_gDW > 0, conrate_y / p_rate_y_gDW, NA_real_))
+
+write_csv(ergebnis, "ergebnisse/ergebnistabelle.csv")
+```
+
+### 3.1 Gasaufnahme von Reaktor 3
+
+Den Abstrom berechne ich über N₂ als Tracer. **Noch mit Tim zu klären:** Den N₂-Zustrom nehme ich aus dem Kanal `GASFLSP` (etwa 100 mL/min), das Molvolumen ist 22,414 L/mol.
+
+### 3.2 Acetatproduktion in R3
+
+`prod_rate_tk_mol` ist in **mmol C/h**.
+
+### 3.3 Carbon-Recovery
+
+Werte über 1 sind physikalisch unmöglich.
+
+### 3.4 Biomasse und Acetataufnahme in R1
+
+Für die Biomasse nehme ich `D_Y`, für Aufnahme und Zufuhr wie in der Aufgabe `D_Tk`.
+
+### 3.5 Ergebnistabellen
+
+Gerundet auf 3 signifikante Stellen (ungerundet in `ergebnisse/ergebnistabelle.csv`). Ein Strich heißt: nicht berechenbar.
+
+**Proben:** Zeit in h, Acetat in mM, OD ohne Einheit.
+
+```{r tabelle-proben}
+ergebnis |>
+  select(SampleID, time_reactor, dt_h, Tk_AcO, Y_AcO, OD_R3B, OD_R1Y, OD_R3B_log10, OD_R1Y_log10) |>
+  tab()
+```
+
+**Verdünnungsraten** in h⁻¹:
+
+```{r tabelle-verduennung}
+ergebnis |>
+  select(SampleID, D_Y, D_B1, D_OH, D_Medium, D_Na2S, D_AF, D_Tk) |>
+  tab()
+```
+
+**Gase:** Anteile im Abgas in Vol.-%, Flüsse in mL/min.
+
+```{r tabelle-gase}
+ergebnis |>
+  select(SampleID, n_GC, H2_Prozent, CO2_Prozent, N2_Prozent, N2_zustrom,
+         H2_flow_in, CO2_flow_in, H2_flow_out, CO2_flow_out, H2_uptake, CO2_uptake) |>
+  tab()
+```
+
+**Gasbilanz:** Stoffmengen in mol/h, mögliches Acetat in mmol/h, CR ohne Einheit.
+
+```{r tabelle-gasbilanz}
+ergebnis |>
+  select(SampleID, H2_flow_in_mol_h, CO2_flow_in_mol_h, H2_flow_out_mol_h, CO2_flow_out_mol_h,
+         H2_uptake_mol_h, CO2_uptake_mol_h, Acetat_max_Zufuhr_mmol_h, Acetat_max_Aufnahme_mmol_h, CR) |>
+  tab()
+```
+
+**Produktion:** Acetat in mmol L⁻¹ h⁻¹ bzw. g L⁻¹ h⁻¹, `prod_rate_tk_mol` in mmol C/h. Biomasse in OD/h bzw. g BTM L⁻¹ h⁻¹, Aufnahme und Zufuhr in mmol L⁻¹ h⁻¹, spezifischer Bedarf in mmol/g BTM.
+
+```{r tabelle-produktion}
+ergebnis |>
+  select(SampleID, prod_rate_tk_mmol, prod_rate_tk_g, prod_rate_tk_mol,
+         p_rate_y_OD, p_rate_y_gDW, conrate_y, feedrate_y, specific_prod) |>
+  tab()
+```
+
+## 4. Datenvisualisierung
+
+Das Diagramm zu Aufgabe 4.1 steht in Abschnitt 1.5.
+
+## 5. Antworten auf Tims Fragen
+
+```{r antworten}
+gas_summe <- ergebnis |>
+  summarise(H2 = sum(H2_aufgenommen_mol, na.rm = TRUE),
+            CO2 = sum(CO2_aufgenommen_mol, na.rm = TRUE))
+
+anteil_vom_maximum <- ergebnis |>
+  mutate(anteil = prod_rate_tk_mmol * V_L / Acetat_max_Zufuhr_mmol_h) |>
+  pull(anteil) |>
+  median(na.rm = TRUE)
+
+cr_ueber_1 <- ergebnis |>
+  filter(CR > 1) |>
+  pull(SampleID)
+
+schnellstes <- ergebnis |>
+  mutate(delta_Y_AcO = Y_AcO - lag(Y_AcO)) |>
+  slice_max(p_rate_y_gDW, n = 1, with_ties = FALSE)
+
+bedarf <- median(ergebnis$specific_prod, na.rm = TRUE)
+r_od <- cor(ergebnis$OD_R3B, ergebnis$prod_rate_tk_mmol, use = "complete.obs")
+
+rest_r1 <- ergebnis |>
+  mutate(haelfte = if_else(time_reactor <= median(time_reactor), "erste", "zweite")) |>
+  group_by(haelfte) |>
+  summarise(Y_AcO = median(Y_AcO))
+```
+
+**Wie viel H₂ und CO₂ nimmt R3 auf? (3.1)** Zwischen `r first(ergebnis$SampleID)` und `r last(ergebnis$SampleID)` nimmt R3 rechnerisch `r format_de(gas_summe$H2)` mol H₂ und `r format_de(gas_summe$CO2)` mol CO₂ auf. Im Median entstehen `r format_de(100 * anteil_vom_maximum)` % des Acetats, das aus dem zugeführten CO₂ höchstens möglich wäre.
+
+**Carbon-Recovery (3.3):** Im Median liegt sie bei `r format_de(median(ergebnis$CR, na.rm = TRUE))`. Über 1 liegt sie bei `r str_flatten(cr_ueber_1, collapse = ", ", last = " und ")`; diese Intervalle muss ich mit Tim klären.
+
+**Wie schnell wächst R1, und wie viel Acetat braucht die Hefe? (3.4)** Am schnellsten wächst Y im Intervall bis `r schnellstes$SampleID` mit `r format_de(schnellstes$p_rate_y_gDW)` g BTM L⁻¹ h⁻¹. Für 1 g neue Biomasse nimmt die Hefe im Median `r format_de(bedarf)` mmol Acetat auf, das sind etwa `r format_de(bedarf * 0.06005)` g.
+
+**Wird R1 mit mehr Acetat versorgt, als es umsetzen kann? (3.4)** Der Vergleich von Zufuhr und Aufnahme hilft hier nicht: Mit den Formeln aus der Aufgabe ist die Differenz immer `Y_AcO × D_Tk`, also nie negativ. Besser ist ein Blick auf das Acetat, das in R1 übrig bleibt: In der ersten Hälfte des Versuchs sind es im Median `r format_de(rest_r1$Y_AcO[rest_r1$haelfte == "erste"])` mM, in der zweiten nur `r format_de(rest_r1$Y_AcO[rest_r1$haelfte == "zweite"])` mM. Am Anfang bekommt die Hefe also deutlich mehr Acetat, als sie verbraucht.
+
+**Sinkt die Acetatkonzentration in R1, wenn Y am schnellsten wächst? (4.1)** `r if_else(schnellstes$delta_Y_AcO < 0, "Ja", "Nein")`: Im Intervall bis `r schnellstes$SampleID` `r if_else(schnellstes$delta_Y_AcO < 0, "sinkt", "steigt")` das Acetat in R1 um `r format_de(abs(schnellstes$delta_Y_AcO))` mM.
+
+**Wie hängt die OD von *T. kivui* mit der Acetatproduktion zusammen? (4.1)** Die Korrelation zwischen der OD in R3 und der Acetatproduktion ist `r format_de(r_od)`. Das zeigt nur, dass beide ähnlich verlaufen, und ist kein Beweis für eine Ursache.
