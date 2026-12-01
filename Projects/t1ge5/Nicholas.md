@@ -3,7 +3,7 @@ title: "Analyse eines Zwei-Reaktor-Systems"
 output:
   md_document:
     variant: gfm
-    preserve_yaml: true
+    preserve_yaml: false
 ---
 
 # Analyse eines Zwei-Reaktor-Systems
