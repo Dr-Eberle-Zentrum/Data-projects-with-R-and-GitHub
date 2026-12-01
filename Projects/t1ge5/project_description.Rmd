@@ -1,7 +1,9 @@
 ---
 title: "Analyse eines Zwei-Reaktor-Systems"
 date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S')`"
-output: md_document
+output:
+  md_document:
+    variant: gfm
 ---
 
 # Analyse eines Zwei-Reaktor-Systems
@@ -85,7 +87,6 @@ Ziel ist das Diagramm in Aufgabe 3.
 - Name: reactor_data2.xlsx
 - Die relevanten Daten befinden sich im zweiten Sheet namens `ODtime_run3`
 - Das Sheet enthält keine Acetatwerte: `Y_AcO` und `Tk_AcO` müssen aus der HPLC-Datei übernommen werden (Aufgabe 1.2).
-- Entweder jetzt oder später die Werte über die `SampleID` zusammenführen
 - Folgende Spalten sind wichtig für die Downstream-Datenanalyse: `time_reactor`, `OD_R1Y`, `OD_R3B`, `Y_AcO`, `Tk_AcO`, `H2CO2_inflow`, `SampleID`, `B1_set` und `B1_flow`. Unvollständige Zeilen sollten entfernt werden.
 - Aus den OD-Werten soll außerdem der log10 berechnet werden und in den folgenden zwei Spalten in der Tabelle vorkommen: `OD_R1Y_log10` und `OD_R3B_log10`.
 
@@ -256,7 +257,7 @@ Für **R3 (*T. kivui*)** – aus den fünf Flüssigkeitsströmen, die in den Rea
 | Rückfluss aus R1 | `B1_flow` (Probenahmeprotokoll) | B1_flow / V |
 
 $$
-D_\mathrm{Tk} = D_\mathrm{B1} + \bar\mathrm{D}_\mathrm{OH} + \bar\mathrm{D}_\mathrm{Medium} + \bar\mathrm{D}_\mathrm{Na_2S} + \bar\mathrm{D}_\mathrm{AF}
+D_{\mathrm{Tk}} = D_{\mathrm{B1}} + \bar{D}_{\mathrm{OH}} + \bar{D}_{\mathrm{Medium}} + \bar{D}_{\mathrm{Na_2S}} + \bar{D}_{\mathrm{AF}}
 $$
 
 ### 5.3 Ergebnistabelle

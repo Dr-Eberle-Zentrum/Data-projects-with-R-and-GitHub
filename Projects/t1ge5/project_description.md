@@ -55,17 +55,19 @@ berechnet werden:
 Die Stöchiometrie der Acetogenese ist wichtig für die spätere
 Berechnung:
 
-4 H<sub>2</sub> + 2 CO<sub>2</sub> → CH<sub>3</sub>COOH + 2 H<sub>2</sub>O
+``` math
+4\,\mathrm{H_2} + 2\,\mathrm{CO_2} \rightarrow \mathrm{CH_3COOH} + 2\,\mathrm{H_2O}
+```
 
 ## Die Daten
 
 Es gibt vier verschiedene Quellen:
 
-- Messgeräte am Reaktor selbst -&gt; als einzelne CSV-Datei pro Reaktor
-- GC-Messungen -&gt; `15 Sartorius 3/analysis/*.csv`
-- HPLC-Messungen -&gt; eine .txt-Datei mit Proben von beiden Reaktoren.
+- Messgeräte am Reaktor selbst -\> als einzelne CSV-Datei pro Reaktor
+- GC-Messungen -\> `15 Sartorius 3/analysis/*.csv`
+- HPLC-Messungen -\> eine .txt-Datei mit Proben von beiden Reaktoren.
   Gemessen wird die Formiat- und Essigsäurekonzentration
-- OD-Messungen -&gt; ein Excel-Sheet mit Proben von beiden Reaktoren,
+- OD-Messungen -\> ein Excel-Sheet mit Proben von beiden Reaktoren,
   manuell erstellt vom Wissenschaftler. Gemessen wird die
   Biomassekonzentration
 
@@ -80,48 +82,13 @@ modifiziert. Alle Daten sind in einem
 [Nextcloud-Ordner](https://uni-bonn.sciebo.de/s/AycWdxgCYws5mZY) unter
 folgendem Link zu finden: <https://uni-bonn.sciebo.de/s/AycWdxgCYws5mZY>
 
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr>
-<th>Datei / Ordner</th>
-<th>Inhalt</th>
-<th>Format</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>15 Sartorius 3/analysis/*.csv</code></td>
-<td>Abgaszusammensetzung von R3 (<em>T. kivui</em>), eine oder mehrere
-Dateien pro Tag</td>
-<td>CSV, <code>,</code></td>
-</tr>
-<tr>
-<td><code>Run3_t0-t19.txt</code></td>
-<td>HPLC-Ergebnisse der Proben t0 bis t19</td>
-<td>Tabulatorgetrennter Textexport mit mehreren Substanzblöcken</td>
-</tr>
-<tr>
-<td><code>reactor_data2.xlsx</code>, Sheet 2 namens: “ODtime_run3”</td>
-<td>Probenahmeprotokoll: Zeit, OD, Gaszufuhr, Pumpe B1</td>
-<td>Excel</td>
-</tr>
-<tr>
-<td><code>Reactor_data_export/TK_recirculation_6Aug25_final.csv</code></td>
-<td>Reaktor-Prozessdaten von R3</td>
-<td>CSV, <code>;</code></td>
-</tr>
-<tr>
-<td><code>Reactor_data_export/Y_recirculation_6Aug25_final.csv</code></td>
-<td>Reaktor-Prozessdaten von R1</td>
-<td>CSV, <code>;</code></td>
-</tr>
-</tbody>
-</table>
+| Datei / Ordner | Inhalt | Format |
+|----|----|----|
+| `15 Sartorius 3/analysis/*.csv` | Abgaszusammensetzung von R3 (*T. kivui*), eine oder mehrere Dateien pro Tag | CSV, `,` |
+| `Run3_t0-t19.txt` | HPLC-Ergebnisse der Proben t0 bis t19 | Tabulatorgetrennter Textexport mit mehreren Substanzblöcken |
+| `reactor_data2.xlsx`, Sheet 2 namens: “ODtime_run3” | Probenahmeprotokoll: Zeit, OD, Gaszufuhr, Pumpe B1 | Excel |
+| `Reactor_data_export/TK_recirculation_6Aug25_final.csv` | Reaktor-Prozessdaten von R3 | CSV, `;` |
+| `Reactor_data_export/Y_recirculation_6Aug25_final.csv` | Reaktor-Prozessdaten von R1 | CSV, `;` |
 
 # Aufgaben Teil 1
 
@@ -134,13 +101,11 @@ Probenahmeprotokoll. Ziel ist das Diagramm in Aufgabe 3.
 
 - Zuerst die manuell erstellte Excel-Tabelle des Wissenschaftlers
   einlesen
-- Name: reactor\_data2.xlsx
+- Name: reactor_data2.xlsx
 - Die relevanten Daten befinden sich im zweiten Sheet namens
   `ODtime_run3`
 - Das Sheet enthält keine Acetatwerte: `Y_AcO` und `Tk_AcO` müssen aus
   der HPLC-Datei übernommen werden (Aufgabe 1.2).
-- Entweder jetzt oder später die Werte über die `SampleID`
-  zusammenführen
 - Folgende Spalten sind wichtig für die Downstream-Datenanalyse:
   `time_reactor`, `OD_R1Y`, `OD_R3B`, `Y_AcO`, `Tk_AcO`, `H2CO2_inflow`,
   `SampleID`, `B1_set` und `B1_flow`. Unvollständige Zeilen sollten
@@ -151,115 +116,51 @@ Probenahmeprotokoll. Ziel ist das Diagramm in Aufgabe 3.
 
 Bedeutung wichtiger Daten:
 
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr>
-<th>Spalte</th>
-<th>Einheit</th>
-<th>Bedeutung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>time_reactor</code></td>
-<td>h</td>
-<td>Prozesszeit von R3 bei der Probenahme</td>
-</tr>
-<tr>
-<td><code>SampleID</code></td>
-<td>–</td>
-<td><code>t0</code>, <code>t1.5</code>, …</td>
-</tr>
-<tr>
-<td><code>OD_R1Y</code></td>
-<td>–</td>
-<td>OD600 in R1</td>
-</tr>
-<tr>
-<td><code>OD_R3B</code></td>
-<td>–</td>
-<td>OD600 in R3</td>
-</tr>
-<tr>
-<td><code>H2CO2_inflow</code></td>
-<td>mL/min</td>
-<td>Gesamter H2/CO2-Zustrom in R3</td>
-</tr>
-<tr>
-<td><code>B1_set</code></td>
-<td>mL/h</td>
-<td>Sollwert von Pumpe B1</td>
-</tr>
-<tr>
-<td><code>B1_flow</code></td>
-<td>mL/h</td>
-<td>Gemessener Fluss von Pumpe B1 zwischen den Reaktoren</td>
-</tr>
-</tbody>
-</table>
+| Spalte | Einheit | Bedeutung |
+|----|----|----|
+| `time_reactor` | h | Prozesszeit von R3 bei der Probenahme |
+| `SampleID` | – | `t0`, `t1.5`, … |
+| `OD_R1Y` | – | OD600 in R1 |
+| `OD_R3B` | – | OD600 in R3 |
+| `H2CO2_inflow` | mL/min | Gesamter H2/CO2-Zustrom in R3 |
+| `B1_set` | mL/h | Sollwert von Pumpe B1 |
+| `B1_flow` | mL/h | Gemessener Fluss von Pumpe B1 zwischen den Reaktoren |
 
 ### 1.2 HPLC-Acetatdaten
 
-- Name: Run3\_t0-t19.txt
+- Name: Run3_t0-t19.txt
 - Wie oben schon beschrieben, sollen nur die Werte für Acetat aus der
   HPLC-Datei extrahiert werden.
 - Die einzelnen Substanzen werden in Blöcken untereinander exportiert.
   Jeder Block beginnt mit einer Zeile `ID# <n>`. Acetat steht in Block
   `ID# 2`.
 - Der Acetatblock soll automatisch gefunden werden.
-- In der Datei bekommt jede Probe einen Namen, z. B. Y\_t18 und Tk\_t18.
-  Dabei gehört Y\_t18 zu Reaktor 1 und Tk\_t18 zu Reaktor 3. Dies soll
+- In der Datei bekommt jede Probe einen Namen, z. B. Y_t18 und Tk_t18.
+  Dabei gehört Y_t18 zu Reaktor 1 und Tk_t18 zu Reaktor 3. Dies soll
   beim Zusammenführen berücksichtigt werden.
 
 Bedeutung wichtiger Daten:
 
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr>
-<th>Spalte</th>
-<th>Einheit</th>
-<th>Bedeutung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Data Filename</code></td>
-<td>–</td>
-<td>Probenname: Reaktorpräfix (<code>Tk_</code> oder <code>Y_</code>)
-plus Probenahme-ID (<code>t0</code>, <code>t1.5</code>, …) plus ein
-Suffix</td>
-</tr>
-<tr>
-<td><code>Conc.</code></td>
-<td>mM</td>
-<td>Acetatkonzentration</td>
-</tr>
-</tbody>
-</table>
+| Spalte | Einheit | Bedeutung |
+|----|----|----|
+| `Data Filename` | – | Probenname: Reaktorpräfix (`Tk_` oder `Y_`) plus Probenahme-ID (`t0`, `t1.5`, …) plus ein Suffix |
+| `Conc.` | mM | Acetatkonzentration |
 
 Ausschnitt aus der HPLC-Datei (Acetatblock):
 
-    ID# 2
-    Name Acetate
-         Data Filename     Sample Type           Level#  Ret. Time  Area     Height  Conc.    …
-    1    H2O_16.lcd        Standard(Calc.Point)  1       -----      -----    -----   -----    …
-    2    A_10mM_17.lcd     Standard(Calc.Point)  2       16.034     85621    3970    10.639   …
-    …
-    17   Y_t19_119.lcd     Unknown               0       -----      -----    -----   -----    …
-    …
-    27   Y_t18_114.lcd     Unknown               0       16.160     39702    1823    5.263    …
-    28   Tk_t18_113.lcd    Unknown               0       16.112     3812689  165895  447.014  …
-    …
+``` text
+ID# 2
+Name Acetate
+     Data Filename     Sample Type           Level#  Ret. Time  Area     Height  Conc.    …
+1    H2O_16.lcd        Standard(Calc.Point)  1       -----      -----    -----   -----    …
+2    A_10mM_17.lcd     Standard(Calc.Point)  2       16.034     85621    3970    10.639   …
+…
+17   Y_t19_119.lcd     Unknown               0       -----      -----    -----   -----    …
+…
+27   Y_t18_114.lcd     Unknown               0       16.160     39702    1823    5.263    …
+28   Tk_t18_113.lcd    Unknown               0       16.112     3812689  165895  447.014  …
+…
+```
 
 ## Aufgabe 2 – Datenaufbereitung Teil 1
 
@@ -329,43 +230,12 @@ Fragen, die man dann mit diesem Diagramm beantworten kann:
 
 Bedeutung wichtiger Daten:
 
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr>
-<th>Spalte</th>
-<th>Einheit</th>
-<th>Bedeutung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Time Date</code></td>
-<td>–</td>
-<td>Zeitstempel <code>YYYY-MM-DD HH:MM:SS</code> (wird mit
-<code>read.csv()</code> zu <code>Time.Date</code>)</td>
-</tr>
-<tr>
-<td><code>H2</code></td>
-<td>Vol.-%</td>
-<td>Wasserstoff im Abgas</td>
-</tr>
-<tr>
-<td><code>CO2</code></td>
-<td>Vol.-%</td>
-<td>Kohlendioxid im Abgas</td>
-</tr>
-<tr>
-<td><code>N2</code></td>
-<td>Vol.-%</td>
-<td>Stickstoff, dient als Inerttracer</td>
-</tr>
-</tbody>
-</table>
+| Spalte | Einheit | Bedeutung |
+|----|----|----|
+| `Time Date` | – | Zeitstempel `YYYY-MM-DD HH:MM:SS` (wird mit `read.csv()` zu `Time.Date`) |
+| `H2` | Vol.-% | Wasserstoff im Abgas |
+| `CO2` | Vol.-% | Kohlendioxid im Abgas |
+| `N2` | Vol.-% | Stickstoff, dient als Inerttracer |
 
 ### 4.2 Reaktor-Prozessdaten
 
@@ -373,71 +243,20 @@ Bedeutung wichtiger Daten:
 
 Bedeutung wichtiger Daten von R1:
 
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr>
-<th>Spalte</th>
-<th>Einheit</th>
-<th>Bedeutung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ProcessTime</code></td>
-<td>h</td>
-<td>Prozesszeit von R1</td>
-</tr>
-<tr>
-<td><code>FWEIGHT_B</code></td>
-<td>kg</td>
-<td>Gewicht auf Waage B (kumulativ gepumpte Flüssigkeit)</td>
-</tr>
-</tbody>
-</table>
+| Spalte        | Einheit | Bedeutung                                            |
+|---------------|---------|------------------------------------------------------|
+| `ProcessTime` | h       | Prozesszeit von R1                                   |
+| `FWEIGHT_B`   | kg      | Gewicht auf Waage B (kumulativ gepumpte Flüssigkeit) |
 
 Bedeutung wichtiger Daten von R3:
 
-<table>
-<thead>
-<tr>
-<th>Spalte</th>
-<th>Einheit</th>
-<th>Bedeutung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ProcessTime</code></td>
-<td>h</td>
-<td>Prozesszeit seit Inokulation von R3</td>
-</tr>
-<tr>
-<td><code>BASET</code></td>
-<td>mL</td>
-<td>Base (kumulativ)</td>
-</tr>
-<tr>
-<td><code>FLOW_A...33</code></td>
-<td>mL/h</td>
-<td>Mediumzufuhrrate</td>
-</tr>
-<tr>
-<td><code>SUBST_D</code></td>
-<td>mL</td>
-<td>Na2S (kumulativ)</td>
-</tr>
-<tr>
-<td><code>AFOAMT</code></td>
-<td>mL</td>
-<td>Antifoam (kumulativ)</td>
-</tr>
-</tbody>
-</table>
+| Spalte        | Einheit | Bedeutung                           |
+|---------------|---------|-------------------------------------|
+| `ProcessTime` | h       | Prozesszeit seit Inokulation von R3 |
+| `BASET`       | mL      | Base (kumulativ)                    |
+| `FLOW_A...33` | mL/h    | Mediumzufuhrrate                    |
+| `SUBST_D`     | mL      | Na2S (kumulativ)                    |
+| `AFOAMT`      | mL      | Antifoam (kumulativ)                |
 
 ### 4.3 Daten zusammenführen
 
@@ -473,53 +292,24 @@ Reaktorvolumen von V = 1,5 L (1500 mL).
 Für **R1 (Y)** – relativ einfach aus der Gewichtszunahme auf Waage B (1
 kg ≈ 1 L, also mit V = 1,5 L rechnen):
 
-$$
-D\_Y = \frac{m\_B(h) - m\_B(h-1)}{\Delta t \cdot V}
-$$
+``` math
+D_Y = \frac{m_B(h) - m_B(h-1)}{\Delta t \cdot V}
+```
 
 Für **R3 (*T. kivui*)** – aus den fünf Flüssigkeitsströmen, die in den
 Reaktor fließen:
 
-<table>
-<thead>
-<tr>
-<th>Strom</th>
-<th>Quelle</th>
-<th>Berechnung</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Base</td>
-<td>Totalisator <code>BASET</code></td>
-<td>ΔBASET / Δt / V</td>
-</tr>
-<tr>
-<td>Na2S</td>
-<td>Totalisator <code>SUBST_D</code></td>
-<td>ΔSUBST_D / Δt / V</td>
-</tr>
-<tr>
-<td>Antischaum</td>
-<td>Totalisator <code>AFOAMT</code></td>
-<td>ΔAFOAMT / Δt / V</td>
-</tr>
-<tr>
-<td>Medium</td>
-<td>Flussrate <code>FLOW_A</code></td>
-<td>FLOW_A / V</td>
-</tr>
-<tr>
-<td>Rückfluss aus R1</td>
-<td><code>B1_flow</code> (Probenahmeprotokoll)</td>
-<td>B1_flow / V</td>
-</tr>
-</tbody>
-</table>
+| Strom            | Quelle                          | Berechnung        |
+|------------------|---------------------------------|-------------------|
+| Base             | Totalisator `BASET`             | ΔBASET / Δt / V   |
+| Na2S             | Totalisator `SUBST_D`           | ΔSUBST_D / Δt / V |
+| Antischaum       | Totalisator `AFOAMT`            | ΔAFOAMT / Δt / V  |
+| Medium           | Flussrate `FLOW_A`              | FLOW_A / V        |
+| Rückfluss aus R1 | `B1_flow` (Probenahmeprotokoll) | B1_flow / V       |
 
-$$
-D\_\mathrm{Tk} = D\_\mathrm{B1} + \bar\mathrm{D}\_\mathrm{OH} + \bar\mathrm{D}\_\mathrm{Medium} + \bar\mathrm{D}\_\mathrm{Na\_2S} + \bar\mathrm{D}\_\mathrm{AF}
-$$
+``` math
+D_{\mathrm{Tk}} = D_{\mathrm{B1}} + \bar{D}_{\mathrm{OH}} + \bar{D}_{\mathrm{Medium}} + \bar{D}_{\mathrm{Na_2S}} + \bar{D}_{\mathrm{AF}}
+```
 
 ### 5.3 Ergebnistabelle
 
@@ -534,196 +324,14 @@ Orientierung). Einheiten wie in den Tabellen oben; `H2`, `CO2` und `N2`
 z. B. als Mittelwert über das Entnahmeintervall; alle Verdünnungsraten
 in h⁻¹:
 
-<table style="width:100%;">
-<colgroup>
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-<col style="width: 4%" />
-</colgroup>
-<thead>
-<tr>
-<th>SampleID</th>
-<th>time_reactor</th>
-<th>OD_R1Y</th>
-<th>OD_R3B</th>
-<th>OD_R1Y_log10</th>
-<th>OD_R3B_log10</th>
-<th>Y_AcO</th>
-<th>Tk_AcO</th>
-<th>H2CO2_inflow</th>
-<th>B1_set</th>
-<th>B1_flow</th>
-<th>H2</th>
-<th>CO2</th>
-<th>N2</th>
-<th>D_Y</th>
-<th>D_B1</th>
-<th>D_OH</th>
-<th>D_Medium</th>
-<th>D_Na2S</th>
-<th>D_AF</th>
-<th>D_Tk</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>t5</td>
-<td>140</td>
-<td>0.800</td>
-<td>2.00</td>
-<td>-0.0969</td>
-<td>0.301</td>
-<td>270</td>
-<td>300</td>
-<td>100</td>
-<td>17</td>
-<td>225</td>
-<td>55.0</td>
-<td>15.0</td>
-<td>30.0</td>
-<td>0.0285</td>
-<td>0.150</td>
-<td>0.00241</td>
-<td>0.0280</td>
-<td>0.000510</td>
-<td>0</td>
-<td>0.181</td>
-</tr>
-<tr>
-<td>t8</td>
-<td>211</td>
-<td>15.0</td>
-<td>5.00</td>
-<td>1.18</td>
-<td>0.699</td>
-<td>80.0</td>
-<td>190</td>
-<td>250</td>
-<td>17</td>
-<td>225</td>
-<td>60.5</td>
-<td>16.2</td>
-<td>23.3</td>
-<td>0.0812</td>
-<td>0.150</td>
-<td>0.00650</td>
-<td>0.0650</td>
-<td>0.000900</td>
-<td>0</td>
-<td>0.222</td>
-</tr>
-<tr>
-<td>t11</td>
-<td>283</td>
-<td>7.50</td>
-<td>6.00</td>
-<td>0.875</td>
-<td>0.778</td>
-<td>150</td>
-<td>355</td>
-<td>100</td>
-<td>5</td>
-<td>75.0</td>
-<td>48.0</td>
-<td>13.5</td>
-<td>38.5</td>
-<td>0.0640</td>
-<td>0.0500</td>
-<td>0.00350</td>
-<td>0.0500</td>
-<td>0.000920</td>
-<td>0.000900</td>
-<td>0.105</td>
-</tr>
-<tr>
-<td>t15</td>
-<td>379</td>
-<td>20.0</td>
-<td>5.00</td>
-<td>1.30</td>
-<td>0.699</td>
-<td>35.0</td>
-<td>270</td>
-<td>250</td>
-<td>9</td>
-<td>120</td>
-<td>58.2</td>
-<td>15.6</td>
-<td>26.2</td>
-<td>0.0710</td>
-<td>0.0800</td>
-<td>0.00360</td>
-<td>0.0500</td>
-<td>0.00110</td>
-<td>0</td>
-<td>0.135</td>
-</tr>
-<tr>
-<td>t18</td>
-<td>451</td>
-<td>19.5</td>
-<td>5.40</td>
-<td>1.29</td>
-<td>0.732</td>
-<td>5.00</td>
-<td>440</td>
-<td>250</td>
-<td>3</td>
-<td>45.0</td>
-<td>57.0</td>
-<td>15.1</td>
-<td>27.9</td>
-<td>0.0690</td>
-<td>0.0300</td>
-<td>0.00340</td>
-<td>0.0500</td>
-<td>0.000950</td>
-<td>0.000300</td>
-<td>0.0847</td>
-</tr>
-<tr>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-<td>…</td>
-</tr>
-</tbody>
-</table>
+| SampleID | time_reactor | OD_R1Y | OD_R3B | OD_R1Y_log10 | OD_R3B_log10 | Y_AcO | Tk_AcO | H2CO2_inflow | B1_set | B1_flow | H2 | CO2 | N2 | D_Y | D_B1 | D_OH | D_Medium | D_Na2S | D_AF | D_Tk |
+|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|----|
+| t5 | 140 | 0.800 | 2.00 | -0.0969 | 0.301 | 270 | 300 | 100 | 17 | 225 | 55.0 | 15.0 | 30.0 | 0.0285 | 0.150 | 0.00241 | 0.0280 | 0.000510 | 0 | 0.181 |
+| t8 | 211 | 15.0 | 5.00 | 1.18 | 0.699 | 80.0 | 190 | 250 | 17 | 225 | 60.5 | 16.2 | 23.3 | 0.0812 | 0.150 | 0.00650 | 0.0650 | 0.000900 | 0 | 0.222 |
+| t11 | 283 | 7.50 | 6.00 | 0.875 | 0.778 | 150 | 355 | 100 | 5 | 75.0 | 48.0 | 13.5 | 38.5 | 0.0640 | 0.0500 | 0.00350 | 0.0500 | 0.000920 | 0.000900 | 0.105 |
+| t15 | 379 | 20.0 | 5.00 | 1.30 | 0.699 | 35.0 | 270 | 250 | 9 | 120 | 58.2 | 15.6 | 26.2 | 0.0710 | 0.0800 | 0.00360 | 0.0500 | 0.00110 | 0 | 0.135 |
+| t18 | 451 | 19.5 | 5.40 | 1.29 | 0.732 | 5.00 | 440 | 250 | 3 | 45.0 | 57.0 | 15.1 | 27.9 | 0.0690 | 0.0300 | 0.00340 | 0.0500 | 0.000950 | 0.000300 | 0.0847 |
+| … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … | … |
 
 ## Aufgabe 6 (optional) – Datenanalyse
 
@@ -744,26 +352,26 @@ restlichen Daten verknüpft werden, um folgende Größen zu berechnen:
 - **Gaszustrom \[mL/min\]**: `H2_flow_in = 0.8 × H2CO2_inflow`,
   `CO2_flow_in = 0.2 × H2CO2_inflow`
 - **Gasabstrom \[mL/min\]**: N2 wird nicht verbraucht und dient daher
-  als interner Standard für den gesamten Abgasstrom. Für *i* = H2, CO2,
-  N2 gilt:
+  als interner Standard für den gesamten Abgasstrom. Für $`i`$ = H2,
+  CO2, N2 gilt:
 
-$$
-\dot{V}\_{i,out} = x\_i \cdot \frac{\dot{V}\_{N\_2}}{x\_{N\_2}}
-$$
+``` math
+\dot{V}_{i,out} = x_i \cdot \frac{\dot{V}_{N_2}}{x_{N_2}}
+```
 
 ### 6.2 Acetatproduktion in R3
 
-Die Acetatbilanz soll zwischen zwei aufeinanderfolgenden Proben mit *c*
-= `Tk_AcO − Y_AcO` in mM aufgestellt werden:
+Die Acetatbilanz soll zwischen zwei aufeinanderfolgenden Proben mit
+$`c`$ = `Tk_AcO − Y_AcO` in mM aufgestellt werden:
 
-$$
-r\_{AcO} = \frac{c\_i - c\_{i-1}}{t\_i - t\_{i-1}} + \frac{c\_i + c\_{i-1}}{2} \cdot D\_{Tk}
-$$
+``` math
+r_{AcO} = \frac{c_i - c_{i-1}}{t_i - t_{i-1}} + \frac{c_i + c_{i-1}}{2} \cdot D_{Tk}
+```
 
-- `prod_rate_tk_mmol` = *r*<sub>*A**c**O*</sub> in mmol L⁻¹ h⁻¹
-- `prod_rate_tk_g` = *r*<sub>*A**c**O*</sub> × 0,06, in g L⁻¹ h⁻¹
-- `prod_rate_tk_mol` = *r*<sub>*A**c**O*</sub> × V × 2, in mmol C/h
-  (Acetat enthält 2 Kohlenstoffatome)
+- `prod_rate_tk_mmol` = $`r_{AcO}`$ in mmol L⁻¹ h⁻¹
+- `prod_rate_tk_g` = $`r_{AcO}`$ × 0,06, in g L⁻¹ h⁻¹
+- `prod_rate_tk_mol` = $`r_{AcO}`$ × V × 2, in mmol C/h (Acetat enthält
+  2 Kohlenstoffatome)
 
 ### 6.3 Berechnung der Carbon-Recovery
 
@@ -772,9 +380,9 @@ Kohlenstoff pro CO2 verwendet werden kann. Vorher müssen alle drei Terme
 auf dieselbe Einheit gebracht werden (mol C/h): Der Acetatkohlenstoff
 aus 6.2 liegt in mmol C/h vor.
 
-$$
-CR = \frac{\dot{n}\_{C,AcO} + \dot{n}\_{CO\_2,out}}{\dot{n}\_{CO\_2,in}}
-$$
+``` math
+CR = \frac{\dot{n}_{C,AcO} + \dot{n}_{CO_2,out}}{\dot{n}_{CO_2,in}}
+```
 
 ### 6.4 Biomasse und Acetataufnahme in R1
 
