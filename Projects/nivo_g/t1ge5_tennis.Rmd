@@ -43,7 +43,7 @@ atp_clean <- atp_matches |>
   filter(!str_detect(score, irregular_end))
 
 # ---- Spieler-Tabelle: aus jedem Match werden zwei Zeilen (Gewinner und Verlierer) mit denselben Spalten, ----
-# ---- dazu die Assquote jedes Spielers ------------------------------------------------------------------
+# ---- dazu die Asse des Gegners, die Assquote und die Kennzahlen der Gruppe (Belag × Sieg/Niederlage) ---
 
 atp_players <- atp_clean |>
   mutate(match_id = paste(tourney_id, match_num, sep = "-")) |>     # Jahr und Turnierkennung + Matchnummer, z. B. "2024-0339-300"
@@ -54,7 +54,18 @@ atp_players <- atp_clean |>
   # Aus jedem Match werden zwei Zeilen: der Teil vor "_" kommt in die Spalte ergebnis,
   # der Teil nach "_" bleibt als Spaltenname erhalten (.value), z. B. Sieg_asse -> ergebnis = "Sieg", asse
   pivot_longer(-c(match_id, surface), names_to = c("ergebnis", ".value"), names_sep = "_") |>
-  mutate(assquote = asse / aufschlagpunkte * 100)                    # Anteil der Aufschlagpunkte, die ein Ass waren (in %)
+  mutate(gegner_asse = sum(asse) - asse, .by = match_id) |>          # Asse des Gegners: Asse beider Spieler im Match minus die eigenen
+  mutate(assquote = asse / aufschlagpunkte * 100,                    # Anteil der Aufschlagpunkte, die ein Ass waren (in %)
+         # Deutsche Belagnamen und feste Reihenfolge (Hartplatz, Sand, Rasen und Sieg vor Niederlage) für Tabellen und Diagramme
+         surface = factor(surface, levels = c("Hard", "Clay", "Grass"), labels = c("Hartplatz", "Sand", "Rasen")),
+         ergebnis = factor(ergebnis, levels = c("Sieg", "Niederlage"))) |>
+  # Kennzahlen der sechs Gruppen (3 Beläge × Sieg/Niederlage): jede Zeile bekommt die Werte ihrer Gruppe
+  mutate(spielerleistungen = n(),
+         asse_mittelwert = mean(asse),
+         assquote_mittelwert = mean(assquote),
+         assquote_median = median(assquote),
+         anteil_mehr_asse = mean(asse > gegner_asse) * 100,          # Anteil der Matches (in %) mit mehr Assen als der Gegner
+         .by = c(surface, ergebnis))
 
 ```
 
@@ -154,6 +165,7 @@ Beispiel aus der Projektbeschreibung (Finale in Brisbane 2024, Dimitrov gegen Ru
 
 atp_players |>
   filter(match_id == "2024-0339-300") |>
+  select(match_id, surface, ergebnis, spieler, asse, aufschlagpunkte, assquote) |>
   knitr::kable(digits = 2)
 
 ```
@@ -191,3 +203,108 @@ atp_players |>
   knitr::kable(digits = 2)
 
 ```
+
+### 3.3 Zusammenfassung nach Belag und Ergebnis
+
+Die Spieler-Tabelle wurde nach Belag und Ergebnis gruppiert, das ergibt
+**`r nrow(distinct(atp_players, surface, ergebnis))` Gruppen** (3 Beläge × Sieg/Niederlage). Die Kennzahlen jeder Gruppe
+wurden als zusätzliche Spalten an `atp_players` angehängt, d. h. jede Zeile enthält die Werte ihrer Gruppe. Dafür wurden
+die Beläge ins Deutsche übersetzt (Hard = Hartplatz, Clay = Sand, Grass = Rasen) und in eine feste Reihenfolge
+gebracht, die auch in den Diagrammen gilt.
+
+```{r table_summary, echo=FALSE}
+
+atp_players |>
+  distinct(surface, ergebnis, spielerleistungen, asse_mittelwert, assquote_mittelwert, assquote_median) |>   # eine Zeile pro Gruppe
+  arrange(surface, ergebnis) |>
+  knitr::kable(digits = 2, col.names = c("Belag", "Ergebnis", "Spielerleistungen", "Asse (Mittelwert)",
+                                         "Assquote in % (Mittelwert)", "Assquote in % (Median)"))
+
+```
+
+Da jedes Match genau einen Gewinner und einen Verlierer hat, entspricht die Zahl der Spielerleistungen in jeder
+Gruppe der Zahl der Matches auf diesem Belag. Über alle Beläge schlägt ein Spieler im Durchschnitt
+**`r round(mean(atp_players$asse), 2)` Asse pro Match**. Dieser Wert wird im Balkendiagramm als horizontale Linie gezeigt.
+
+Damit enthält `atp_players` sowohl die einzelnen Assquoten (für die Boxplots) als auch die Kennzahlen der Gruppen
+(für das Balkendiagramm).
+
+### 3.4 Matchvergleich: Gewinner gegen Verlierer
+
+Damit die Asse beider Spieler eines Matches direkt verglichen werden können, wurden die beiden Zeilen eines Matches
+über ihre `match_id` zusammengehalten: jede Zeile in `atp_players` enthält zusätzlich die Asse des Gegners
+(`gegner_asse`). Im Beispielmatch hatte der Gewinner Dimitrov also weniger Asse als sein Gegner:
+
+```{r table_opponent, echo=FALSE}
+
+atp_players |>
+  filter(match_id == "2024-0339-300") |>
+  select(match_id, ergebnis, spieler, asse, gegner_asse) |>
+  knitr::kable()
+
+```
+
+In den Gewinner-Zeilen steht damit pro Match eine Zeile mit den Assen des Gewinners (`asse`) und des Verlierers
+(`gegner_asse`). Diese Zeilen werden für das Streudiagramm verwendet.
+
+Anteil der Matches, in denen ein Spieler mehr Asse hatte als sein Gegner:
+
+```{r table_comparison, echo=FALSE}
+
+atp_players |>
+  distinct(surface, ergebnis, spielerleistungen, anteil_mehr_asse) |>   # eine Zeile pro Gruppe
+  arrange(surface, ergebnis) |>
+  knitr::kable(digits = 1, col.names = c("Belag", "Ergebnis", "Matches", "Mehr Asse als der Gegner (%)"))
+
+```
+
+Der Rest bis 100 % sind Matches, in denen beide Spieler gleich viele Asse hatten. Über alle Beläge hatte der
+Gewinner in **`r atp_players |> filter(ergebnis == "Sieg") |> summarise(mean(asse > gegner_asse) * 100) |> round(1)` %
+der Matches** mehr Asse als der Verlierer.
+
+## 4. Visualisierung
+
+### 4.1 Durchschnittliche Asse nach Belag und Ergebnis
+
+```{r plot_bars, echo=FALSE, fig.width=9, fig.height=4.8, fig.alt="Balkendiagramm mit drei Teilbildern (Hartplatz, Sand, Rasen) mit je einem Balken für die durchschnittlichen Asse der Gewinner und der Verlierer, dazu eine gestrichelte Linie für den Durchschnitt über alle Beläge."}
+# ---- Visualisierung: durchschnittliche Asse von Gewinnern und Verlierern je Belag --------------
+
+atp_players |>
+  mutate(gesamtdurchschnitt = mean(asse)) |>                     # Asse pro Spieler und Match über alle Beläge (für die Linie)
+  distinct(surface, ergebnis, spielerleistungen, asse_mittelwert, gesamtdurchschnitt) |>   # eine Zeile pro Gruppe
+  arrange(surface) |>
+  # Überschrift je Belag mit der Zahl der Matches (fct_inorder: Reihenfolge Hartplatz, Sand, Rasen bleibt erhalten)
+  mutate(belag = fct_inorder(paste0(surface, "\nn = ", spielerleistungen, " Matches")),
+         hintergrund = case_when(surface == "Hartplatz" ~ "#e6effa",
+                                 surface == "Sand" ~ "#fbeee5",
+                                 surface == "Rasen" ~ "#e8f3e6")) |>
+  ggplot(aes(x = ergebnis, y = asse_mittelwert)) +
+  geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf, fill = I(hintergrund))) +   # I(): Farbe direkt verwenden, ohne Legende
+  geom_col(aes(fill = ergebnis), width = 0.55) +
+  geom_hline(aes(yintercept = gesamtdurchschnitt,
+                 linetype = paste0("Durchschnitt über alle Beläge (", format(round(gesamtdurchschnitt, 1), decimal.mark = ","), " Asse)")),
+             color = "#191919", linewidth = 0.6) +
+  # Mittelwert über jedem Balken, mit Hintergrund in der Farbe des Belags, damit die Linie den Wert nicht verdeckt
+  geom_label(aes(label = format(round(asse_mittelwert, 1), decimal.mark = ","), fill = I(hintergrund)),
+             vjust = -0.3, size = 4, fontface = "bold", color = "#191919", border.colour = NA,
+             label.padding = unit(0.35, "lines"), show.legend = FALSE) +
+  facet_wrap(~ belag) +
+  scale_x_discrete(labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +                                # Balken beginnen bei 0, oben Platz für die Werte
+  scale_fill_manual(values = c(Sieg = "#257de0", Niederlage = "#f47230"),
+                    labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
+  scale_linetype_manual(values = "dashed") +
+  labs(title = "Durchschnittliche Asse nach Belag und Ergebnis (ATP 2023 und 2024)",
+       x = NULL, y = "Asse pro Spieler und Match (Ø)", fill = NULL, linetype = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        panel.grid = element_blank(),
+        strip.text = element_text(face = "bold", size = 11, color = "#191919"),
+        axis.text.x = element_text(size = 11, color = "#191919"),
+        plot.title = element_text(face = "bold"))
+
+```
+
+Auf allen drei Belägen schlagen die Gewinner im Durchschnitt mehr Asse als die Verlierer. Auf Rasen werden die
+meisten Asse geschlagen, hier liegen Gewinner und Verlierer über dem Durchschnitt aller Beläge. Auf Sand werden die
+wenigsten Asse geschlagen, hier liegen beide darunter.
