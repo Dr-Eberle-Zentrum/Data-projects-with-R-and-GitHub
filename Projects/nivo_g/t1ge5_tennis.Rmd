@@ -92,9 +92,6 @@ atp_matches |>
 
 ## 2. Datenintegrität
 
-Für die Auswertung werden die Spalten `tourney_id` und `match_num` (für die `match_id` in Schritt 3),
-`surface`, `winner_name`, `loser_name`, `score`, `w_ace`, `l_ace`, `w_svpt` und `l_svpt` gebraucht.
-
 ### 2.1 Fehlen benötigte Werte?
 
 Bei **`r nrow(incomplete_matches)` von `r nrow(atp_matches)` Matches** fehlt mindestens ein benötigter Wert,
@@ -112,8 +109,6 @@ atp_matches |>
 
 ```
 
-Fehlende Werte werden nicht ergänzt, da sich die Asse eines Matches nicht zuverlässig schätzen lassen
-und erfundene Werte die Ergebnisse verfälschen würden. Diese Matches werden entfernt.
 
 ### 2.2 Wurde jedes Match regulär beendet?
 
@@ -124,8 +119,8 @@ zu Ende gespielt, daher lassen sich ihre Asse nicht mit vollständigen Matches v
 
 irregular_matches |>
   summarise(Matches = n(), Beispiel = first(score), .by = kuerzel) |>
-  mutate(Bedeutung = case_when(kuerzel == "RET" ~ "Aufgabe eines Spielers während des Matches",
-                               kuerzel == "W/O" ~ "Kampflos, das Match wurde nicht gespielt",
+  mutate(Bedeutung = case_when(kuerzel == "RET" ~ "ein Spieler hat aufgegeben, das Match wurde nicht zu Ende gespielt",
+                               kuerzel == "W/O" ~ "ein Walkover, das Match wurde nicht gespielt",
                                kuerzel == "DEF" ~ "Disqualifikation eines Spielers")) |>
   arrange(desc(Matches)) |>
   select(Kürzel = kuerzel, Bedeutung, Matches, `Beispiel für score` = Beispiel) |>
@@ -147,6 +142,7 @@ Die bereinigten Daten (`atp_clean`) enthalten **`r nrow(atp_clean)` Matches**:
 
 ## 3. Datenaufbereitung
 
+```{asis, echo=FALSE}
 ### 3.1 Spieler-Tabelle
 
 Die getrennten Gewinner- und Verliererstatistiken aus `atp_clean` wurden in eine gemeinsame Spieler-Tabelle
@@ -160,8 +156,9 @@ Damit bleiben die beiden Spieler weiterhin demselben Match zugeordnet.
 **Kommt jede `match_id` genau zweimal vor?** `r if (all(count(atp_players, match_id)$n == 2)) "Ja" else "Nein"`.
 
 Beispiel aus der Projektbeschreibung (Finale in Brisbane 2024, Dimitrov gegen Rune):
+```
 
-```{r table_players, echo=FALSE}
+```{r table_players, include=FALSE}
 
 atp_players |>
   filter(match_id == "2024-0339-300") |>
@@ -170,17 +167,12 @@ atp_players |>
 
 ```
 
-### 3.2 Assquote
+### 3.1 Assquote
 
-Für jede Spielerleistung wurde die Assquote berechnet und als Spalte `assquote` an `atp_players` angehängt.
+Für jeden Spieler wurde die Assquote berechnet und als Spalte `assquote` an `atp_players` angehängt.
 Sie gibt an, wie viel Prozent der eigenen Aufschlagpunkte ein Ass waren:
 
 `Assquote = Asse / Aufschlagpunkte * 100`
-
-Im Beispiel aus 3.1 hatte Dimitrov 8 Asse bei 74 Aufschlagpunkten, also eine Assquote von 8 / 74 * 100 = 10.81 %.
-
-**Wird irgendwo durch 0 geteilt?** `r if (min(atp_players$aufschlagpunkte) > 0) "Nein" else "Ja"`, jeder Spieler hat
-mindestens `r min(atp_players$aufschlagpunkte)` Aufschlagpunkte in einem Match.
 
 Überblick über alle `r nrow(atp_players)` Assquoten (in %):
 
@@ -204,13 +196,11 @@ atp_players |>
 
 ```
 
-### 3.3 Zusammenfassung nach Belag und Ergebnis
+### 3.2 Zusammenfassung nach Belag und Ergebnis
 
 Die Spieler-Tabelle wurde nach Belag und Ergebnis gruppiert, das ergibt
-**`r nrow(distinct(atp_players, surface, ergebnis))` Gruppen** (3 Beläge × Sieg/Niederlage). Die Kennzahlen jeder Gruppe
-wurden als zusätzliche Spalten an `atp_players` angehängt, d. h. jede Zeile enthält die Werte ihrer Gruppe. Dafür wurden
-die Beläge ins Deutsche übersetzt (Hard = Hartplatz, Clay = Sand, Grass = Rasen) und in eine feste Reihenfolge
-gebracht, die auch in den Diagrammen gilt.
+**`r nrow(distinct(atp_players, surface, ergebnis))` Gruppen** (3 Beläge × Sieg/Niederlage). Der Belag und das Ergebnis jeder Gruppe
+wurden als zusätzliche Spalten an `atp_players` angehängt. Außerdem wurden die Beläge hier ins Deutsche übersetzt
 
 ```{r table_summary, echo=FALSE}
 
@@ -224,15 +214,15 @@ atp_players |>
 
 Da jedes Match genau einen Gewinner und einen Verlierer hat, entspricht die Zahl der Spielerleistungen in jeder
 Gruppe der Zahl der Matches auf diesem Belag. Über alle Beläge schlägt ein Spieler im Durchschnitt
-**`r round(mean(atp_players$asse), 2)` Asse pro Match**. Dieser Wert wird im Balkendiagramm als horizontale Linie gezeigt.
+**`r round(mean(atp_players$asse), 2)` Asse pro Match**. 
 
 Damit enthält `atp_players` sowohl die einzelnen Assquoten (für die Boxplots) als auch die Kennzahlen der Gruppen
 (für das Balkendiagramm).
 
-### 3.4 Matchvergleich: Gewinner gegen Verlierer
+### 3.3 Matchvergleich: Gewinner gegen Verlierer
 
 Damit die Asse beider Spieler eines Matches direkt verglichen werden können, wurden die beiden Zeilen eines Matches
-über ihre `match_id` zusammengehalten: jede Zeile in `atp_players` enthält zusätzlich die Asse des Gegners
+über ihre `match_id` zusammengefügt: jede Zeile in `atp_players` enthält zusätzlich die Asse des Gegners
 (`gegner_asse`). Im Beispielmatch hatte der Gewinner Dimitrov also weniger Asse als sein Gegner:
 
 ```{r table_opponent, echo=FALSE}
@@ -258,8 +248,7 @@ atp_players |>
 
 ```
 
-Der Rest bis 100 % sind Matches, in denen beide Spieler gleich viele Asse hatten. Über alle Beläge hatte der
-Gewinner in **`r atp_players |> filter(ergebnis == "Sieg") |> summarise(mean(asse > gegner_asse) * 100) |> round(1)` %
+Über alle Beläge hatte der Gewinner in **`r atp_players |> filter(ergebnis == "Sieg") |> summarise(mean(asse > gegner_asse) * 100) |> round(1)` %
 der Matches** mehr Asse als der Verlierer.
 
 ## 4. Visualisierung
@@ -308,9 +297,7 @@ atp_players |>
 
 ```
 
-Auf allen drei Belägen schlagen die Gewinner im Durchschnitt mehr Asse als die Verlierer. Auf Rasen werden die
-meisten Asse geschlagen, hier liegen Gewinner und Verlierer über dem Durchschnitt aller Beläge. Auf Sand werden die
-wenigsten Asse geschlagen, hier liegen beide darunter.
+Auf allen drei Belägen schlagen die Gewinner im Durchschnitt mehr Asse als die Verlierer. Auf Rasen werden die meisten Asse geschlagen, hingegen auf Sand die wenigsten.
 
 ### 4.2 Verteilung der Assquoten
 
@@ -357,9 +344,7 @@ atp_players |>
 ```
 
 Auf allen Belägen liegt der Median der Gewinner über dem der Verlierer. Die Boxen überlappen aber stark, viele
-Verlierer haben also eine höhere Assquote als viele Gewinner. Auf Sand sind die Assquoten am niedrigsten und am
-wenigsten gestreut, auf Rasen am höchsten. Der Mittelwert (Raute) liegt überall etwas über dem Median, weil einzelne
-Spielerleistungen mit sehr vielen Assen (Ausreißer bis `r round(max(atp_players$assquote))` %) den Durchschnitt nach oben ziehen.
+Verlierer haben acuh eine höhere Assquote als viele Gewinner. 
 
 ### 4.3 Asse im direkten Matchvergleich
 
@@ -413,9 +398,7 @@ scatter_plot
 ```
 
 Auf allen drei Belägen liegen deutlich mehr Matches oberhalb der Diagonale als darunter, der Gewinner hatte also
-meistens mehr Asse (Anteile in den Überschriften). Trotzdem hatte in etwa jedem dritten Match der Verlierer mehr Asse.
-Auf Sand liegen die Punkte am dichtesten bei wenigen Assen, und Matches mit gleich vielen Assen (graue Punkte auf der
-Diagonale) kommen dort am häufigsten vor.
+meistens mehr Asse (Anteile in den Überschriften).
 
 ### 4.4 Matchvergleich vergrößert: bis 30 Asse
 

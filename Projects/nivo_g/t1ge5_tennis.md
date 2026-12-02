@@ -43,10 +43,6 @@ Matches pro Jahr:
 
 ## 2. Datenintegrität
 
-Für die Auswertung werden die Spalten `tourney_id` und `match_num` (für
-die `match_id` in Schritt 3), `surface`, `winner_name`, `loser_name`,
-`score`, `w_ace`, `l_ace`, `w_svpt` und `l_svpt` gebraucht.
-
 ### 2.1 Fehlen benötigte Werte?
 
 Bei **231 von 6062 Matches** fehlt mindestens ein benötigter Wert, 190
@@ -86,10 +82,6 @@ Spalten fehlen keine Werte.
 </tbody>
 </table>
 
-Fehlende Werte werden nicht ergänzt, da sich die Asse eines Matches
-nicht zuverlässig schätzen lassen und erfundene Werte die Ergebnisse
-verfälschen würden. Diese Matches werden entfernt.
-
 ### 2.2 Wurde jedes Match regulär beendet?
 
 Wenn ein Match nicht regulär endet, steht ein Kürzel im Ergebnis
@@ -98,10 +90,10 @@ sich ihre Asse nicht mit vollständigen Matches vergleichen.
 
 <table>
 <colgroup>
-<col style="width: 9%" />
-<col style="width: 55%" />
-<col style="width: 10%" />
-<col style="width: 24%" />
+<col style="width: 6%" />
+<col style="width: 66%" />
+<col style="width: 7%" />
+<col style="width: 18%" />
 </colgroup>
 <thead>
 <tr>
@@ -114,14 +106,14 @@ sich ihre Asse nicht mit vollständigen Matches vergleichen.
 <tbody>
 <tr>
 <td style="text-align: left;">RET</td>
-<td style="text-align: left;">Aufgabe eines Spielers während des
-Matches</td>
+<td style="text-align: left;">ein Spieler hat aufgegeben, das Match
+wurde nicht zu Ende gespielt</td>
 <td style="text-align: right;">157</td>
 <td style="text-align: left;">6-2 0-0 RET</td>
 </tr>
 <tr>
 <td style="text-align: left;">W/O</td>
-<td style="text-align: left;">Kampflos, das Match wurde nicht
+<td style="text-align: left;">ein Walkover, das Match wurde nicht
 gespielt</td>
 <td style="text-align: right;">40</td>
 <td style="text-align: left;">W/O</td>
@@ -147,79 +139,13 @@ auf Sand und 637 auf Rasen.
 
 ## 3. Datenaufbereitung
 
-### 3.1 Spieler-Tabelle
+### 3.1 Assquote
 
-Die getrennten Gewinner- und Verliererstatistiken aus `atp_clean` wurden
-in eine gemeinsame Spieler-Tabelle (`atp_players`) umgeformt. Aus jedem
-Match entstehen zwei Zeilen mit denselben Spalten, eine für den Gewinner
-(`Sieg`) und eine für den Verlierer (`Niederlage`): **5675 Matches**
-ergeben **11350 Zeilen**.
-
-Die `match_id` setzt sich aus `tourney_id` (Jahr und Turnierkennung) und
-`match_num` zusammen, z. B. `2024-0339-300`. Damit bleiben die beiden
-Spieler weiterhin demselben Match zugeordnet.
-
-**Kommt jede `match_id` genau zweimal vor?** Ja.
-
-Beispiel aus der Projektbeschreibung (Finale in Brisbane 2024, Dimitrov
-gegen Rune):
-
-<table>
-<colgroup>
-<col style="width: 17%" />
-<col style="width: 12%" />
-<col style="width: 13%" />
-<col style="width: 19%" />
-<col style="width: 6%" />
-<col style="width: 19%" />
-<col style="width: 11%" />
-</colgroup>
-<thead>
-<tr>
-<th style="text-align: left;">match_id</th>
-<th style="text-align: left;">surface</th>
-<th style="text-align: left;">ergebnis</th>
-<th style="text-align: left;">spieler</th>
-<th style="text-align: right;">asse</th>
-<th style="text-align: right;">aufschlagpunkte</th>
-<th style="text-align: right;">assquote</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">2024-0339-300</td>
-<td style="text-align: left;">Hartplatz</td>
-<td style="text-align: left;">Sieg</td>
-<td style="text-align: left;">Grigor Dimitrov</td>
-<td style="text-align: right;">8</td>
-<td style="text-align: right;">74</td>
-<td style="text-align: right;">10.81</td>
-</tr>
-<tr>
-<td style="text-align: left;">2024-0339-300</td>
-<td style="text-align: left;">Hartplatz</td>
-<td style="text-align: left;">Niederlage</td>
-<td style="text-align: left;">Holger Rune</td>
-<td style="text-align: right;">9</td>
-<td style="text-align: right;">95</td>
-<td style="text-align: right;">9.47</td>
-</tr>
-</tbody>
-</table>
-
-### 3.2 Assquote
-
-Für jede Spielerleistung wurde die Assquote berechnet und als Spalte
-`assquote` an `atp_players` angehängt. Sie gibt an, wie viel Prozent der
-eigenen Aufschlagpunkte ein Ass waren:
+Für jeden Spieler wurde die Assquote berechnet und als Spalte `assquote`
+an `atp_players` angehängt. Sie gibt an, wie viel Prozent der eigenen
+Aufschlagpunkte ein Ass waren:
 
 `Assquote = Asse / Aufschlagpunkte * 100`
-
-Im Beispiel aus 3.1 hatte Dimitrov 8 Asse bei 74 Aufschlagpunkten, also
-eine Assquote von 8 / 74 \* 100 = 10.81 %.
-
-**Wird irgendwo durch 0 geteilt?** Nein, jeder Spieler hat mindestens 29
-Aufschlagpunkte in einem Match.
 
 Überblick über alle 11350 Assquoten (in %):
 
@@ -287,14 +213,12 @@ Assquoten:
 </tbody>
 </table>
 
-### 3.3 Zusammenfassung nach Belag und Ergebnis
+### 3.2 Zusammenfassung nach Belag und Ergebnis
 
 Die Spieler-Tabelle wurde nach Belag und Ergebnis gruppiert, das ergibt
-**6 Gruppen** (3 Beläge × Sieg/Niederlage). Die Kennzahlen jeder Gruppe
-wurden als zusätzliche Spalten an `atp_players` angehängt, d. h. jede
-Zeile enthält die Werte ihrer Gruppe. Dafür wurden die Beläge ins
-Deutsche übersetzt (Hard = Hartplatz, Clay = Sand, Grass = Rasen) und in
-eine feste Reihenfolge gebracht, die auch in den Diagrammen gilt.
+**6 Gruppen** (3 Beläge × Sieg/Niederlage). Der Belag und das Ergebnis
+jeder Gruppe wurden als zusätzliche Spalten an `atp_players` angehängt.
+Außerdem wurden die Beläge hier ins Deutsche übersetzt
 
 <table style="width:100%;">
 <colgroup>
@@ -370,18 +294,17 @@ eine feste Reihenfolge gebracht, die auch in den Diagrammen gilt.
 Da jedes Match genau einen Gewinner und einen Verlierer hat, entspricht
 die Zahl der Spielerleistungen in jeder Gruppe der Zahl der Matches auf
 diesem Belag. Über alle Beläge schlägt ein Spieler im Durchschnitt
-**6.34 Asse pro Match**. Dieser Wert wird im Balkendiagramm als
-horizontale Linie gezeigt.
+**6.34 Asse pro Match**.
 
 Damit enthält `atp_players` sowohl die einzelnen Assquoten (für die
 Boxplots) als auch die Kennzahlen der Gruppen (für das Balkendiagramm).
 
-### 3.4 Matchvergleich: Gewinner gegen Verlierer
+### 3.3 Matchvergleich: Gewinner gegen Verlierer
 
 Damit die Asse beider Spieler eines Matches direkt verglichen werden
 können, wurden die beiden Zeilen eines Matches über ihre `match_id`
-zusammengehalten: jede Zeile in `atp_players` enthält zusätzlich die
-Asse des Gegners (`gegner_asse`). Im Beispielmatch hatte der Gewinner
+zusammengefügt: jede Zeile in `atp_players` enthält zusätzlich die Asse
+des Gegners (`gegner_asse`). Im Beispielmatch hatte der Gewinner
 Dimitrov also weniger Asse als sein Gegner:
 
 <table>
@@ -468,9 +391,8 @@ Gegner:
 </tbody>
 </table>
 
-Der Rest bis 100 % sind Matches, in denen beide Spieler gleich viele
-Asse hatten. Über alle Beläge hatte der Gewinner in **60.1 % der
-Matches** mehr Asse als der Verlierer.
+Über alle Beläge hatte der Gewinner in **60.1 % der Matches** mehr Asse
+als der Verlierer.
 
 ## 4. Visualisierung
 
@@ -479,21 +401,16 @@ Matches** mehr Asse als der Verlierer.
 <img src="t1ge5_tennis_files/figure-markdown_strict/plot_bars-1.png" alt="Balkendiagramm mit drei Teilbildern (Hartplatz, Sand, Rasen) mit je einem Balken für die durchschnittlichen Asse der Gewinner und der Verlierer, dazu eine gestrichelte Linie für den Durchschnitt über alle Beläge."  />
 
 Auf allen drei Belägen schlagen die Gewinner im Durchschnitt mehr Asse
-als die Verlierer. Auf Rasen werden die meisten Asse geschlagen, hier
-liegen Gewinner und Verlierer über dem Durchschnitt aller Beläge. Auf
-Sand werden die wenigsten Asse geschlagen, hier liegen beide darunter.
+als die Verlierer. Auf Rasen werden die meisten Asse geschlagen,
+hingegen auf Sand die wenigsten.
 
 ### 4.2 Verteilung der Assquoten
 
 <img src="t1ge5_tennis_files/figure-markdown_strict/plot_boxplots-1.png" alt="Boxplots mit drei Teilbildern (Hartplatz, Sand, Rasen), die die Assquoten der Gewinner und der Verlierer vergleichen, mit Median, mittleren 50 %, Ausreißern, Mittelwert als Raute und den einzelnen Spielerleistungen als transparente Punkte."  />
 
 Auf allen Belägen liegt der Median der Gewinner über dem der Verlierer.
-Die Boxen überlappen aber stark, viele Verlierer haben also eine höhere
-Assquote als viele Gewinner. Auf Sand sind die Assquoten am niedrigsten
-und am wenigsten gestreut, auf Rasen am höchsten. Der Mittelwert (Raute)
-liegt überall etwas über dem Median, weil einzelne Spielerleistungen mit
-sehr vielen Assen (Ausreißer bis 45 %) den Durchschnitt nach oben
-ziehen.
+Die Boxen überlappen aber stark, viele Verlierer haben acuh eine höhere
+Assquote als viele Gewinner.
 
 ### 4.3 Asse im direkten Matchvergleich
 
@@ -501,10 +418,7 @@ ziehen.
 
 Auf allen drei Belägen liegen deutlich mehr Matches oberhalb der
 Diagonale als darunter, der Gewinner hatte also meistens mehr Asse
-(Anteile in den Überschriften). Trotzdem hatte in etwa jedem dritten
-Match der Verlierer mehr Asse. Auf Sand liegen die Punkte am dichtesten
-bei wenigen Assen, und Matches mit gleich vielen Assen (graue Punkte auf
-der Diagonale) kommen dort am häufigsten vor.
+(Anteile in den Überschriften).
 
 ### 4.4 Matchvergleich vergrößert: bis 30 Asse
 
