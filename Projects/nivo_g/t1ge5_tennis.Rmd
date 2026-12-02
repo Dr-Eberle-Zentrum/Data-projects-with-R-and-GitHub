@@ -280,6 +280,8 @@ atp_players |>
                                  surface == "Rasen" ~ "#e8f3e6")) |>
   ggplot(aes(x = ergebnis, y = asse_mittelwert)) +
   geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf, fill = I(hintergrund))) +   # I(): Farbe direkt verwenden, ohne Legende
+  # Feine graue Hilfslinien (über dem farbigen Hintergrund, aber unter den Balken)
+  geom_hline(yintercept = seq(0, 10, by = 2), color = "#c8c8c8", linewidth = 0.3) +
   geom_col(aes(fill = ergebnis), width = 0.55) +
   geom_hline(aes(yintercept = gesamtdurchschnitt,
                  linetype = paste0("Durchschnitt über alle Beläge (", format(round(gesamtdurchschnitt, 1), decimal.mark = ","), " Asse)")),
@@ -290,7 +292,8 @@ atp_players |>
              label.padding = unit(0.35, "lines"), show.legend = FALSE) +
   facet_wrap(~ belag) +
   scale_x_discrete(labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +                                # Balken beginnen bei 0, oben Platz für die Werte
+  scale_y_continuous(breaks = seq(0, 10, by = 2),                                          # Achse in 2er-Schritten wie die Hilfslinien
+                     expand = expansion(mult = c(0, 0.12))) +                                # Balken beginnen bei 0, oben Platz für die Werte
   scale_fill_manual(values = c(Sieg = "#257de0", Niederlage = "#f47230"),
                     labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
   scale_linetype_manual(values = "dashed") +
@@ -308,3 +311,124 @@ atp_players |>
 Auf allen drei Belägen schlagen die Gewinner im Durchschnitt mehr Asse als die Verlierer. Auf Rasen werden die
 meisten Asse geschlagen, hier liegen Gewinner und Verlierer über dem Durchschnitt aller Beläge. Auf Sand werden die
 wenigsten Asse geschlagen, hier liegen beide darunter.
+
+### 4.2 Verteilung der Assquoten
+
+```{r plot_boxplots, echo=FALSE, fig.width=9, fig.height=5.4, fig.alt="Boxplots mit drei Teilbildern (Hartplatz, Sand, Rasen), die die Assquoten der Gewinner und der Verlierer vergleichen, mit Median, mittleren 50 %, Ausreißern, Mittelwert als Raute und den einzelnen Spielerleistungen als transparente Punkte."}
+# ---- Visualisierung: Verteilung der Assquoten von Gewinnern und Verlierern je Belag -------------
+
+atp_players |>
+  arrange(surface) |>
+  # Überschrift je Belag mit der Zahl der Matches (fct_inorder: Reihenfolge Hartplatz, Sand, Rasen bleibt erhalten)
+  mutate(belag = fct_inorder(paste0(surface, "\nn = ", spielerleistungen, " Matches")),
+         hintergrund = case_when(surface == "Hartplatz" ~ "#e6effa",
+                                 surface == "Sand" ~ "#fbeee5",
+                                 surface == "Rasen" ~ "#e8f3e6")) |>
+  ggplot(aes(x = ergebnis, y = assquote)) +
+  geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf, fill = I(hintergrund))) +   # I(): Farbe direkt verwenden, ohne Legende
+  # Feine graue Hilfslinien (über dem farbigen Hintergrund, aber unter den Daten)
+  geom_hline(yintercept = seq(0, 45, by = 5), color = "#c8c8c8", linewidth = 0.3) +
+  # Einzelne Spielerleistungen als transparente Punkte, nur seitlich gestreut (height = 0: die Werte bleiben unverändert,
+  # seed = 1: bei jedem Knit dieselbe Streuung)
+  geom_point(aes(color = ergebnis), position = position_jitter(width = 0.25, height = 0, seed = 1),
+             alpha = 0.12, size = 0.6, show.legend = FALSE) +
+  geom_boxplot(aes(fill = ergebnis), width = 0.5, alpha = 0.6, color = "#191919", outlier.size = 0.8,
+               staplewidth = 0.5,                                      # Querstriche am oberen und unteren Ende der Whisker
+               key_glyph = "rect") +                                   # in der Legende nur ein Farbfeld statt einer Box
+  stat_summary(aes(shape = "Mittelwert"), fun = mean, geom = "point", size = 3.2, fill = "#191919", color = "white") +
+  facet_wrap(~ belag) +
+  scale_x_discrete(labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
+  scale_y_continuous(breaks = seq(0, 45, by = 5), labels = scales::label_number(suffix = " %")) +
+  scale_fill_manual(values = c(Sieg = "#257de0", Niederlage = "#f47230"),
+                    labels = c(Sieg = "Gewinner", Niederlage = "Verlierer")) +
+  scale_color_manual(values = c(Sieg = "#257de0", Niederlage = "#f47230")) +
+  scale_shape_manual(values = 23) +                                                          # 23 = Raute
+  labs(title = "Verteilung der Assquoten nach Belag und Ergebnis (ATP 2023 und 2024)",
+       subtitle = "Box: mittlere 50 % der Spielerleistungen, Strich in der Box: Median, schwarze Punkte: Ausreißer",
+       x = NULL, y = "Assquote je Spieler und Match", fill = NULL, color = NULL, shape = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        panel.grid = element_blank(),
+        strip.text = element_text(face = "bold", size = 11, color = "#191919"),
+        axis.text.x = element_text(size = 11, color = "#191919"),
+        plot.title = element_text(face = "bold"),
+        plot.subtitle = element_text(color = "#666666"))
+
+```
+
+Auf allen Belägen liegt der Median der Gewinner über dem der Verlierer. Die Boxen überlappen aber stark, viele
+Verlierer haben also eine höhere Assquote als viele Gewinner. Auf Sand sind die Assquoten am niedrigsten und am
+wenigsten gestreut, auf Rasen am höchsten. Der Mittelwert (Raute) liegt überall etwas über dem Median, weil einzelne
+Spielerleistungen mit sehr vielen Assen (Ausreißer bis `r round(max(atp_players$assquote))` %) den Durchschnitt nach oben ziehen.
+
+### 4.3 Asse im direkten Matchvergleich
+
+```{r plot_scatter, echo=FALSE, fig.width=10, fig.height=5.7, fig.alt="Streudiagramm mit drei Teilbildern (Hartplatz, Sand, Rasen): Asse des Verlierers auf der x-Achse, Asse des Gewinners auf der y-Achse, eine gestrichelte Diagonale für gleich viele Asse. Die Punktgröße zeigt, wie viele Matches dieselbe Kombination hatten, die Farbe, wer mehr Asse hatte."}
+# ---- Visualisierung: Asse von Gewinner und Verlierer in jedem Match -------------------------------
+# Das Diagramm wird als scatter_plot gespeichert, damit es in 4.4 vergrößert wiederverwendet werden kann.
+
+scatter_plot <- atp_players |>
+  filter(ergebnis == "Sieg") |>                                  # eine Zeile pro Match: asse = Gewinner, gegner_asse = Verlierer
+  arrange(surface) |>
+  # Überschrift je Belag mit der Zahl der Matches und dem Anteil, in dem der Gewinner mehr Asse hatte
+  # (fct_inorder: Reihenfolge Hartplatz, Sand, Rasen bleibt erhalten)
+  mutate(belag = fct_inorder(paste0(surface, "\nn = ", spielerleistungen, " Matches\n",
+                                    "Gewinner mit mehr Assen: ", format(round(anteil_mehr_asse, 1), decimal.mark = ","), " %")),
+         hintergrund = case_when(surface == "Hartplatz" ~ "#e6effa",
+                                 surface == "Sand" ~ "#fbeee5",
+                                 surface == "Rasen" ~ "#e8f3e6"),
+         vergleich = case_when(asse > gegner_asse ~ "Gewinner hatte mehr Asse",
+                               asse == gegner_asse ~ "Gleich viele Asse",
+                               asse < gegner_asse ~ "Verlierer hatte mehr Asse")) |>
+  count(belag, hintergrund, vergleich, gegner_asse, asse, name = "matches") |>  # Matches mit derselben Kombination zählen
+  arrange(desc(matches)) |>                                      # große Punkte zuerst zeichnen, damit kleine sichtbar bleiben
+  ggplot(aes(x = gegner_asse, y = asse)) +
+  geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf, fill = I(hintergrund))) +   # I(): Farbe direkt verwenden, ohne Legende
+  # Feine graue Hilfslinien (über dem farbigen Hintergrund, aber unter den Daten)
+  geom_hline(yintercept = seq(0, 50, by = 10), color = "#c8c8c8", linewidth = 0.3) +
+  geom_vline(xintercept = seq(0, 50, by = 10), color = "#c8c8c8", linewidth = 0.3) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "#191919", linewidth = 0.6) +   # y = x: gleich viele Asse
+  geom_point(aes(color = vergleich, size = matches), alpha = 0.6) +
+  facet_wrap(~ belag) +
+  coord_equal() +                                                # gleicher Maßstab auf beiden Achsen, die Diagonale liegt bei 45°
+  scale_x_continuous(breaks = seq(0, 50, by = 10)) +
+  scale_y_continuous(breaks = seq(0, 50, by = 10)) +
+  scale_color_manual(values = c("Gewinner hatte mehr Asse" = "#257de0",
+                                "Gleich viele Asse" = "#8a8a8a",
+                                "Verlierer hatte mehr Asse" = "#f47230")) +
+  scale_size(range = c(1, 6), breaks = c(1, 10, 25, 50)) +      # kleinste und größte Punktgröße
+  guides(color = guide_legend(override.aes = list(size = 4))) +  # größere Punkte in der Farblegende
+  labs(title = "Asse im direkten Matchvergleich (ATP 2023 und 2024)",
+       subtitle = "Oberhalb der gestrichelten Linie hatte der Gewinner mehr Asse, unterhalb der Verlierer",
+       x = "Asse des Verlierers", y = "Asse des Gewinners", color = NULL, size = "Anzahl Matches") +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        panel.grid = element_blank(),
+        strip.text = element_text(face = "bold", size = 10, color = "#191919"),
+        plot.title = element_text(face = "bold"),
+        plot.subtitle = element_text(color = "#666666"))
+
+scatter_plot
+
+```
+
+Auf allen drei Belägen liegen deutlich mehr Matches oberhalb der Diagonale als darunter, der Gewinner hatte also
+meistens mehr Asse (Anteile in den Überschriften). Trotzdem hatte in etwa jedem dritten Match der Verlierer mehr Asse.
+Auf Sand liegen die Punkte am dichtesten bei wenigen Assen, und Matches mit gleich vielen Assen (graue Punkte auf der
+Diagonale) kommen dort am häufigsten vor.
+
+### 4.4 Matchvergleich vergrößert: bis 30 Asse
+
+```{r plot_scatter_zoom, echo=FALSE, message=FALSE, fig.width=10, fig.height=5.7, fig.alt="Dasselbe Streudiagramm wie in 4.3, vergrößert auf den Bereich von 0 bis 30 Assen pro Spieler, in dem fast alle Matches liegen."}
+# ---- Visualisierung: das Streudiagramm aus 4.3, vergrößert auf 0 bis 30 Asse ----------------------
+
+scatter_plot +
+  coord_equal(xlim = c(0, 30), ylim = c(0, 30)) +                # nur den Ausschnitt zeigen, die Daten bleiben vollständig
+  labs(title = "Asse im direkten Matchvergleich, Ausschnitt bis 30 Asse (ATP 2023 und 2024)")
+
+```
+
+Der Ausschnitt zeigt den Bereich, in dem fast alle Matches liegen. Nur
+`r atp_players |> filter(ergebnis == "Sieg", asse > 30 | gegner_asse > 30) |> nrow()` von `r nrow(atp_clean)` Matches
+haben auf einer Seite mehr als 30 Asse und liegen außerhalb. Die Anteile in den Überschriften beziehen sich weiterhin
+auf alle Matches.
