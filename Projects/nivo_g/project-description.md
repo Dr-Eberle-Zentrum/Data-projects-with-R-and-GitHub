@@ -96,80 +96,119 @@ Die erste Datenzeile aus dem Jahr 2024 mit den relevanten Spalten:
     Angaben oder mit nicht regulärem Ende sollen von der Auswertung
     ausgeschlossen werden.
 
-3.  Die Gewinner- und Verliererstatistiken in eine Tabelle bringen. Für
-    jeden Spieler soll es pro Match eine eigene Zeile mit seinen
-    Statistiken und dem Ergebnis (Sieg oder Niederlage) geben. Eine
-    eindeutige Matchkennung soll die Zuordnung beider Spielerleistungen
-    ermöglichen.
+3.  Die getrennten Gewinner- und Verliererstatistiken in **eine
+    gemeinsame Spieler-Tabelle** umformen:
 
-4.  Für jeden Spieler die Assquote berechnen:
+- Für jeden Spieler eines Matches soll eine eigene Zeile entstehen, also
+  zwei Zeilen pro Match.
+- Beide Zeilen sollen dieselben Spalten besitzen, beispielsweise
+  `match_id`, `surface`, `spieler`, `ergebnis`, `asse` und
+  `aufschlagpunkte`.
+- `ergebnis` soll entweder `Sieg` oder `Niederlage` sein. Eine
+  eindeutige `match_id` (z. B. aus Jahr, Turnierkennung und Matchnummer)
+  muss erhalten bleiben, damit die beiden Spieler weiterhin demselben
+  Match zugeordnet werden können.
+
+Zum Beispiel würde aus einem Match, in dem Dimitrov 8 Asse und Rune 9
+Asse geschlagen hat, Folgendes werden:
+
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">match_id</th>
+<th style="text-align: left;">spieler</th>
+<th style="text-align: left;">ergebnis</th>
+<th style="text-align: right;">asse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Beispielmatch</td>
+<td style="text-align: left;">Dimitrov</td>
+<td style="text-align: left;">Sieg</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td style="text-align: left;">Beispielmatch</td>
+<td style="text-align: left;">Rune</td>
+<td style="text-align: left;">Niederlage</td>
+<td style="text-align: right;">9</td>
+</tr>
+</tbody>
+</table>
+
+Auch der Belag und die Aufschlagpunkte sollen in beiden Zeilen stehen.
+
+1.  Für jeden Spieler die Assquote berechnen:
 
     `Assquote = Asse / Aufschlagpunkte * 100`
 
-5.  Die Daten nach Belag und Sieg/Niederlage gruppieren und die
-    durchschnittliche Anzahl der Asse sowie die durchschnittlichen
-    Assquoten berechnen.
+2.  Die Spieler-Tabelle nach **Belag und Sieg/Niederlage** gruppieren.
+    Es soll eine neue Zusammenfassung mit **sechs Gruppen** entstehen (3
+    Beläge × 2 Ergebnisse). Pro Gruppe sollen mindestens die Zahl der
+    Spielerleistungen, die durchschnittliche Anzahl der Asse und die
+    durchschnittliche Assquote berechnet werden. Die einzelnen Assquoten
+    werden zusätzlich für die Boxplots benötigt.
+
+3.  Für den Matchvergleich im dritten Diagramm die beiden
+    Spielerleistungenüber ihre `match_id` zusammenhalten bzw. die
+    ursprüngliche Match-Tabelle verwenden.
+
+So können die Asse des Gewinners und des Verlierers direkt
+gegenübergestellt und der Anteil der Matches berechnet werden, in denen
+der Gewinner mehr Asse hatte.
 
 # Geplante Visualisierungen
 
-1.  **Balkendiagramm zur durchschnittlichen Anzahl der Asse:**
+Die folgenden Bilder zeigen **nur Skizzen mit Beispielwerten**, keine
+Ergebnisse aus den ATP-Daten. Die genauen Werte sollen erst bei der
+Bearbeitung berechnet werden.
 
-    Das Diagramm soll aus drei nebeneinanderliegenden Teilbildern für
-    Hartplatz, Sand und Rasen bestehen. Jedes Teilbild enthält zwei
-    Balken für Gewinner und Verlierer. Die Hintergründe sollen den
-    jeweiligen Belag durch passende Farben darstellen. Hartplatz wird
-    blau, Sand terrakottafarben und Rasen grün dargestellt. Weiße
-    Tennisplatzlinien sollen die Darstellung ergänzen (Daten sollten
-    trotzdem lesbar bleiben).
+1.  **Balkendiagramm zur durchschnittlichen Anzahl der Asse:** Für
+    Hartplatz, Sand und Rasen soll es jeweils ein Teilbild mit zwei
+    Balken (Gewinner und Verlierer) geben. Die Mittelwerte sollen an den
+    Balken stehen. Eine horizontale Linie zeigt die durchschnittliche
+    Anzahl der Asse pro Spieler und Match über alle 3 Beläge. Die Zahl
+    der ausgewerteten Matches soll je Belag angegeben werden.
+    Unterschiedliche, Hintergrundfarben solln die Bverschiedenen Beläge
+    hervorheben.
 
-    Die Gewinner und Verlierer sollen in den Teilbildern durch
-    Balkenfarben gekennzeichnet werden. Die Mittelwerte sollen direkt am
-    Balken sein. Außerdem sollen die Anzahl der ausgewerteten Matches je
-    Belag und eine beschriftete horizontale Linie für die
-    durchschnittliche Anzahl der Asse pro Spieler und Match über alle 3
-    Beläge dargestellt werden.
+<figure>
+<img src="skizzen/skizze_1_balkendiagramm.png"
+alt="Skizze für das Balkendiagramm" />
+<figcaption aria-hidden="true">Skizze für das
+Balkendiagramm</figcaption>
+</figure>
 
-2.  **Boxplots zur Verteilung der Assquoten:**
+1.  **Boxplots zur Verteilung der Assquoten:** Für jeden Belag sollen
+    zwei Boxplots die Assquoten von Gewinnern und Verlierern
+    vergleichen. Erkennbar sollen Median, mittlere 50 % und mögliche
+    Ausreißer sein (die Mittelwerte können zusätzlich markiert werden).
+    Wenn es übersichtlich bleibt, können einzelne Spielerwerte als
+    transparente Punkte ergänzt werden. Alle drei Teilbilder sollen
+    dieselbe Prozentachse benutzen.
 
-    Vergleiche mit Boxplots die Assquoten von Gewinnern und Verlierern.
-    Erstelle für jeden der 3 Beläge jeweils ein eigenes Teilbild mit 2
-    Boxplots.
+<figure>
+<img src="skizzen/skizze_2_boxplots.png"
+alt="Skizze für die Boxplots" />
+<figcaption aria-hidden="true">Skizze für die Boxplots</figcaption>
+</figure>
 
-    Die Boxplots sollen den Median, mögliche Ausreißer und die mittleren
-    50% der Werte anzeigen. Außerdem sollen einzelne Punkte (seitlich
-    versetzt) die einzelnen Spielerleistungen darstellen. Der Mittelwert
-    jeder Gruppe soll mit einem eigenen Symbol hervorgehoben werden.
+1.  **Streudiagramm zum Vergleich der Asse innerhalb eines Matches:**
+    Auf der x-Achse sollen die Asse des Verlierers und auf der y-Achse
+    die Asse des Gewinners stehen. Eine diagonale Linie (`y = x`) zeigt
+    an, wann beide gleich viele Asse haben. Oberhalb der Linie hat der
+    Gewinner mehr Asse, darunter der Verlierer. Jeder Belag hat ein
+    eigenes Teilbild. Haben mehrere Matches dieselbe Kombination, soll
+    die Punktgröße ihre Anzahl darstellen. Pro Belag soll außerdem der
+    Anteil der Matches angegeben werden, in denen der Gewinner mehr Asse
+    erzielt hat.
 
-    Wie bei 1.sollen die jeweiligen Beläge die Hintergrundfarbe der
-    Teilbilder sein. Die Farben für Gewinner und Verlierer sollen aus
-    dem Diagramm von 1. übernommen werden. Alle Teilbilder verwenden
-    dieselbe Skalierung der Prozentachse. Die Anzahl der ausgewerteten
-    Matches soll je Belag angegeben werden.
-
-3.  **Streudiagramm zum Vergleich der Asse innerhalb eines Matches:**
-
-    Jeder Punkt stellt eine Kombination aus der Assanzahl des Verlierers
-    auf der x-Achse und der Assanzahl des Gewinners auf der y-Achse dar.
-    Jeder Belag erhält ein eigenes Teilbild
-
-    Eine diagonale Referenzlinie bei y = x markiert gleich viele Asse
-    beider Spieler. Oberhalb der Linie hatte der Gewinner mehr Asse,
-    unterhalb der Linie der Verlierer. Die Punktgröße zeigt, wie viele
-    Matches dieselbe Kombination aufweisen (Legende erklärt Größen). Die
-    Punktfarbe kennzeichnet, ob der Gewinner mehr, gleich viele oder
-    weniger Asse hatte.
-
-    Da es sein kann dass mehrere Matches dieselbe Kombination von Assen
-    haben können, sollen die Punkte durch ihre Größe die Anzahl der
-    Matches darstellen (mit Legende). Punkte werden durch eine Färbung
-    unterschieden ob der Gewinner mehr, gleich viele oder weniger Asse
-    hatte.
-
-    Die Hintergründe spielgenl wieder den jeweiligen Belag wieder.
-    Zusätzlich soll in jedem Teilbild angegeben werden, bei welchem
-    Prozentsatz der Matches der Gewinner mehr Asse hatte. Alle
-    Teilbilder verwenden dieselben Achsengrenzen. Eine Einheit wird auf
-    beiden Achsen gleich lang dargestellt.
+<figure>
+<img src="skizzen/skizze_3_streudiagramm.png"
+alt="Skizze für das Streudiagramm" />
+<figcaption aria-hidden="true">Skizze für das Streudiagramm</figcaption>
+</figure>
 
 **Quellenangabe:** Jeff Sackmann / Tennis Abstract: *ATP Tennis
 Rankings, Results, and Stats*.
