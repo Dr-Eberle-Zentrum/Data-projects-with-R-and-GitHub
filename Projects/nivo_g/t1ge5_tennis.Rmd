@@ -42,6 +42,20 @@ atp_clean <- atp_matches |>
   drop_na(all_of(needed_columns)) |>
   filter(!str_detect(score, irregular_end))
 
+# ---- Spieler-Tabelle: aus jedem Match werden zwei Zeilen (Gewinner und Verlierer) mit denselben Spalten, ----
+# ---- dazu die Assquote jedes Spielers ------------------------------------------------------------------
+
+atp_players <- atp_clean |>
+  mutate(match_id = paste(tourney_id, match_num, sep = "-")) |>     # Jahr und Turnierkennung + Matchnummer, z. B. "2024-0339-300"
+  # Nur die benötigten Spalten behalten und nach dem Muster <Ergebnis>_<Spalte> umbenennen
+  select(match_id, surface,
+         Sieg_spieler = winner_name, Sieg_asse = w_ace, Sieg_aufschlagpunkte = w_svpt,
+         Niederlage_spieler = loser_name, Niederlage_asse = l_ace, Niederlage_aufschlagpunkte = l_svpt) |>
+  # Aus jedem Match werden zwei Zeilen: der Teil vor "_" kommt in die Spalte ergebnis,
+  # der Teil nach "_" bleibt als Spaltenname erhalten (.value), z. B. Sieg_asse -> ergebnis = "Sieg", asse
+  pivot_longer(-c(match_id, surface), names_to = c("ergebnis", ".value"), names_sep = "_") |>
+  mutate(assquote = asse / aufschlagpunkte * 100)                    # Anteil der Aufschlagpunkte, die ein Ass waren (in %)
+
 ```
 
 ## 1. Import
@@ -93,8 +107,7 @@ und erfundene Werte die Ergebnisse verfälschen würden. Diese Matches werden en
 ### 2.2 Wurde jedes Match regulär beendet?
 
 Wenn ein Match nicht regulär endet, steht ein Kürzel im Ergebnis (`score`). Diese Matches wurden nicht
-zu Ende gespielt, daher lassen sich ihre Asse nicht mit vollständigen Matches vergleichen
-(bei einem kampflosen Sieg wurde gar nicht gespielt).
+zu Ende gespielt, daher lassen sich ihre Asse nicht mit vollständigen Matches vergleichen.
 
 ```{r table_irregular, echo=FALSE}
 
@@ -120,3 +133,61 @@ Von **`r nrow(atp_matches)` importierten Matches** wurden `r nrow(atp_matches) -
 Die bereinigten Daten (`atp_clean`) enthalten **`r nrow(atp_clean)` Matches**:
 `r sum(atp_clean$surface == "Hard")` auf Hartplatz, `r sum(atp_clean$surface == "Clay")` auf Sand und
 `r sum(atp_clean$surface == "Grass")` auf Rasen.
+
+## 3. Datenaufbereitung
+
+### 3.1 Spieler-Tabelle
+
+Die getrennten Gewinner- und Verliererstatistiken aus `atp_clean` wurden in eine gemeinsame Spieler-Tabelle
+(`atp_players`) umgeformt. Aus jedem Match entstehen zwei Zeilen mit denselben Spalten, eine für den Gewinner
+(`Sieg`) und eine für den Verlierer (`Niederlage`): **`r nrow(atp_clean)` Matches** ergeben
+**`r nrow(atp_players)` Zeilen**.
+
+Die `match_id` setzt sich aus `tourney_id` (Jahr und Turnierkennung) und `match_num` zusammen, z. B. `2024-0339-300`.
+Damit bleiben die beiden Spieler weiterhin demselben Match zugeordnet.
+
+**Kommt jede `match_id` genau zweimal vor?** `r if (all(count(atp_players, match_id)$n == 2)) "Ja" else "Nein"`.
+
+Beispiel aus der Projektbeschreibung (Finale in Brisbane 2024, Dimitrov gegen Rune):
+
+```{r table_players, echo=FALSE}
+
+atp_players |>
+  filter(match_id == "2024-0339-300") |>
+  knitr::kable(digits = 2)
+
+```
+
+### 3.2 Assquote
+
+Für jede Spielerleistung wurde die Assquote berechnet und als Spalte `assquote` an `atp_players` angehängt.
+Sie gibt an, wie viel Prozent der eigenen Aufschlagpunkte ein Ass waren:
+
+`Assquote = Asse / Aufschlagpunkte * 100`
+
+Im Beispiel aus 3.1 hatte Dimitrov 8 Asse bei 74 Aufschlagpunkten, also eine Assquote von 8 / 74 * 100 = 10.81 %.
+
+**Wird irgendwo durch 0 geteilt?** `r if (min(atp_players$aufschlagpunkte) > 0) "Nein" else "Ja"`, jeder Spieler hat
+mindestens `r min(atp_players$aufschlagpunkte)` Aufschlagpunkte in einem Match.
+
+Überblick über alle `r nrow(atp_players)` Assquoten (in %):
+
+```{r table_assquote, echo=FALSE}
+
+atp_players |>
+  summarise(Minimum = min(assquote), Median = median(assquote), Mittelwert = mean(assquote), Maximum = max(assquote)) |>
+  knitr::kable(digits = 2)
+
+```
+
+`r sum(atp_players$asse == 0)` Spielerleistungen (`r round(mean(atp_players$asse == 0) * 100, 1)` %) hatten kein
+einziges Ass. Die höchsten Assquoten:
+
+```{r table_assquote_top, echo=FALSE}
+
+atp_players |>
+  slice_max(assquote, n = 3) |>
+  select(spieler, surface, asse, aufschlagpunkte, assquote) |>
+  knitr::kable(digits = 2)
+
+```
